@@ -82,6 +82,7 @@ def scan_objects(depsgraph_owner_context) -> list[ObjectMetrics]:
             hidden=obj.hide_viewport or obj.hide_get() or obj.hide_render,
             eligible=not reason,
             ineligible_reason=reason,
+            scale=tuple(obj.scale),
         ))
     return results
 

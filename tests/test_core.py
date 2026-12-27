@@ -184,5 +184,59 @@ class LinkPlan(unittest.TestCase):
         self.assertEqual(plan_signature([obj("a"), obj("b")]), plan_signature([obj("b"), obj("a")]))
 
 
+from meshforge.core.lod import plan_lods  # noqa: E402
+from meshforge.core.export_check import validate_export, blocking, sanitize_name  # noqa: E402
+
+
+class LodPlanning(unittest.TestCase):
+    def test_three_levels_with_targets(self):
+        plan = plan_lods([obj("Rock", fp="R", tris=4000)], min_source_tris=200)
+        self.assertEqual([i.lod_name for i in plan.items], ["Rock_LOD1", "Rock_LOD2", "Rock_LOD3"])
+        self.assertEqual([i.target_tris for i in plan.items], [2000, 1000, 400])
+
+    def test_small_and_ineligible_skipped_with_reason(self):
+        plan = plan_lods([obj("Tiny", fp="T", tris=12), obj("Mod", fp="M", tris=4000,
+                          eligible=False, reason="has modifiers")], min_source_tris=200)
+        self.assertEqual(plan.items, ())
+        self.assertEqual(sorted(plan.skipped), ["Mod: has modifiers", "Tiny: under 200 triangles"])
+
+
+class ExportValidation(unittest.TestCase):
+    def setUp(self):
+        self.profile = get_profile("desktop")
+
+    def with_scale(self, name, scale, tris=100):
+        o = obj(name, fp=name, tris=tris)
+        o.scale = scale
+        return o
+
+    def test_clean_object_has_no_issues(self):
+        self.assertEqual(validate_export([self.with_scale("Good", (1, 1, 1))], self.profile), [])
+
+    def test_negative_scale_is_blocking(self):
+        issues = validate_export([self.with_scale("Mirror", (-1, 1, 1))], self.profile)
+        self.assertEqual([i.rule_id for i in blocking(issues)], ["EX001"])
+
+    def test_non_uniform_scale_is_warning_only(self):
+        issues = validate_export([self.with_scale("Stretch", (2, 1, 1))], self.profile)
+        self.assertEqual([i.rule_id for i in issues], ["EX002"])
+        self.assertEqual(blocking(issues), [])
+
+    def test_unsafe_name_warns(self):
+        issues = validate_export([self.with_scale("Rock #1", (1, 1, 1))], self.profile)
+        self.assertIn("EX003", [i.rule_id for i in issues])
+
+    def test_name_collision_after_sanitizing_blocks(self):
+        issues = validate_export([self.with_scale("A B", (1, 1, 1)), self.with_scale("A_B", (1, 1, 1))],
+                                 self.profile)
+        self.assertIn("EX005", [i.rule_id for i in blocking(issues)])
+        self.assertEqual(sanitize_name("A B"), "A_B")
+
+    def test_over_triangle_budget_warns(self):
+        issues = validate_export([self.with_scale("Big", (1, 1, 1), tris=self.profile.max_tris_per_object + 1)],
+                                 self.profile)
+        self.assertEqual([i.rule_id for i in issues], ["EX004"])
+
+
 if __name__ == "__main__":
     unittest.main()

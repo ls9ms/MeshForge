@@ -12,7 +12,11 @@ optimized copies. **Status: early prototype. Not yet run inside Blender.**
 | Apply link plan to a new collection (`meshforge/bl/operations.py`) | Verified headless in Blender 5.3.1, incl. rollback and stale-plan refusal |
 | N-panel UI (`meshforge/bl/ui.py`) | Operators and register/unregister verified; panel drawing not visually checked |
 | Extension ZIP (`tools/build_extension.py`) | Installed into an isolated Blender 5.3.1 config; enable/disable/re-enable and operators verified (8 checks) |
-| LODs, decimation, texture atlasing, export validation, reports | Not implemented |
+| LOD copies LOD1–3 (`meshforge/bl/lod.py`) | Verified headless: actual triangle counts, originals untouched, rollback |
+| Export validation + GLB export (`meshforge/bl/export.py`) | Verified: blocking errors (negative scale, name collisions), GLB reimported in a separate process and matched against a manifest (triangles, dimensions, world location, materials) |
+| Collision proxies, texture atlasing/downscaling, JSON/HTML reports, benchmarks, FBX/other engines | Not implemented |
+
+Export is glTF/GLB only, checked against Blender's own importer. No engine import has been tested.
 
 Target: Blender 4.2+ extension manifest. Blender 5.3.1 is the intended test version but was not available
 on this machine when the prototype was built.

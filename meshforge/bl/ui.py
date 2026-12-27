@@ -6,13 +6,15 @@ Analysis results are kept in a module-level cache of plain Python records
 from __future__ import annotations
 
 import bpy
-from bpy.props import EnumProperty
+from bpy.props import EnumProperty, StringProperty
 from bpy.types import Operator, Panel
+from bpy_extras.io_utils import ExportHelper
 
 from ..core.budget import PROFILES, get_profile
 from ..core.metrics import summarize
-from ..core.plan import build_link_plan
+from ..core.plan import build_link_plan, plan_signature
 from ..core.rules import evaluate
+from . import lod as lod_module
 from . import operations, scan
 
 _cache: dict = {}
@@ -69,6 +71,56 @@ class MESHFORGE_OT_apply_links(Operator):
         return {"FINISHED"}
 
 
+class MESHFORGE_OT_create_lods(Operator):
+    bl_idname = "meshforge.create_lods"
+    bl_label = "Create LODs"
+    bl_description = "Create decimated LOD copies (LOD1-3) in MeshForge_LODs. Sources untouched"
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        from ..core.lod import plan_lods
+        from . import lod
+        objects = scan.scan_objects(context)
+        plan = plan_lods(objects)
+        if not plan.items:
+            self.report({"WARNING"}, "No eligible objects for LODs (see Skipped in the scan)")
+            return {"CANCELLED"}
+        try:
+            results = lod.create_lods(context, plan, plan_signature(objects))
+        except (operations.StalePlanError, RuntimeError) as exc:
+            self.report({"ERROR"}, str(exc))
+            return {"CANCELLED"}
+        _cache["lod_results"] = results
+        self.report({"INFO"}, f"Created {len(results)} LOD object(s)")
+        return {"FINISHED"}
+
+
+class MESHFORGE_OT_export_glb(Operator, ExportHelper):
+    bl_idname = "meshforge.export_glb"
+    bl_label = "Export LODs as GLB"
+    bl_description = "Validate MeshForge_LODs objects and export them as GLB (blocked on errors)"
+    filename_ext = ".glb"
+    filter_glob: StringProperty(default="*.glb", options={"HIDDEN"})
+
+    def execute(self, context):
+        from . import export
+        coll = bpy.data.collections.get(lod_module.COLLECTION)
+        if coll is None or not coll.objects:
+            self.report({"ERROR"}, "Create LODs first (nothing in MeshForge_LODs)")
+            return {"CANCELLED"}
+        names = sorted(o.name for o in coll.objects if o.type == "MESH")
+        try:
+            manifest = export.export_checked(context, names, self.filepath, context.scene.meshforge.profile)
+        except export.ExportBlocked as exc:
+            self.report({"ERROR"}, f"Export blocked: {exc}")
+            return {"CANCELLED"}
+        except (ValueError, RuntimeError) as exc:
+            self.report({"ERROR"}, str(exc))
+            return {"CANCELLED"}
+        self.report({"INFO"}, f"Exported {len(manifest['objects'])} object(s)")
+        return {"FINISHED"}
+
+
 class MESHFORGE_PT_panel(Panel):
     bl_label = "MeshForge"
     bl_idname = "MESHFORGE_PT_panel"
@@ -100,9 +152,13 @@ class MESHFORGE_PT_panel(Panel):
         if plan.skipped:
             layout.label(text=f"Skipped ineligible: {len(plan.skipped)}")
         layout.operator(MESHFORGE_OT_apply_links.bl_idname, icon="DUPLICATE")
+        layout.separator()
+        layout.operator(MESHFORGE_OT_create_lods.bl_idname, icon="MOD_DECIM")
+        layout.operator(MESHFORGE_OT_export_glb.bl_idname, icon="EXPORT")
 
 
-_classes = (MeshForgeSettings, MESHFORGE_OT_analyze, MESHFORGE_OT_apply_links, MESHFORGE_PT_panel)
+_classes = (MeshForgeSettings, MESHFORGE_OT_analyze, MESHFORGE_OT_apply_links,
+            MESHFORGE_OT_create_lods, MESHFORGE_OT_export_glb, MESHFORGE_PT_panel)
 
 
 def register():

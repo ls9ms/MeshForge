@@ -206,6 +206,26 @@ try:
               "apply_links operator creates output collection")
     run_case(case_operators)
 
+    # --- LOD and export through operators (UI entry points) ---
+    def case_lod_export_operators():
+        fresh_scene()
+        mat = bpy.data.materials.new("Op")
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, location=(4, 0, 0))
+        sph = bpy.context.active_object
+        sph.name = "OpSphere"
+        sph.data.materials.append(mat)
+        res = bpy.ops.meshforge.create_lods()
+        check(res == {"FINISHED"}, "create_lods operator finishes")
+        coll = bpy.data.collections.get("MeshForge_LODs")
+        check(coll is not None and len(coll.objects) == 3, "create_lods makes 3 LOD objects")
+        out = os.path.join(os.path.dirname(LOG_PATH), "operator_export.glb")
+        if os.path.exists(out):
+            os.remove(out)
+        res = bpy.ops.meshforge.export_glb(filepath=out)
+        check(res == {"FINISHED"}, "export_glb operator finishes")
+        check(os.path.exists(out) and os.path.getsize(out) > 0, "export_glb writes a GLB file")
+    run_case(case_lod_export_operators)
+
     # --- repeated enable/disable cycles, no stale state ---
     def case_repeat_cycles():
         for _ in range(3):

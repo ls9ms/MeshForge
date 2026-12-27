@@ -18,6 +18,7 @@ class ObjectMetrics:
     hidden: bool = False
     eligible: bool = True
     ineligible_reason: str = ""
+    scale: tuple[float, float, float] = (1.0, 1.0, 1.0)
 
 
 @dataclass
