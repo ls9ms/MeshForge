@@ -1,0 +1,227 @@
+"""Headless Blender integration tests. Run inside Blender only.
+
+blender-launcher.exe -b --factory-startup --python tests/bl/run_bl_tests.py -- <log path>
+
+The Store launcher prints nothing, so results go to the log file. The last line
+is either END_OK or FAILED. The add-on is imported from the repo folder without
+being installed into user preferences.
+"""
+import os
+import sys
+import traceback
+
+LOG_PATH = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else os.path.join(os.getcwd(), "meshforge_bl_test.log")
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+_log = open(LOG_PATH, "w", encoding="utf-8", buffering=1)
+
+
+def log(msg):
+    _log.write(str(msg) + "\n")
+
+
+failures = []
+passes = 0
+
+
+def check(cond, label):
+    global passes
+    if cond:
+        passes += 1
+        log(f"PASS {label}")
+    else:
+        failures.append(label)
+        log(f"FAIL {label}")
+
+
+def run_case(fn):
+    try:
+        fn()
+    except Exception:
+        failures.append(fn.__name__)
+        log(f"ERROR {fn.__name__}\n{traceback.format_exc()}")
+
+
+try:
+    import bpy
+    log(f"BPY_VERSION {bpy.app.version_string}")
+    log(f"PYTHON {sys.version}")
+    sys.path.insert(0, REPO)
+    import meshforge  # noqa: E402
+    from meshforge.core.plan import build_link_plan, plan_signature  # noqa: E402
+    from meshforge.bl import operations, scan  # noqa: E402
+    from meshforge.bl import ui  # noqa: E402
+    from meshforge.core.budget import get_profile  # noqa: E402
+    from meshforge.core.rules import evaluate  # noqa: E402
+
+    def fresh_scene():
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        return bpy.context
+
+    def make_cube(name, location, mesh=None, material=None):
+        if mesh is None:
+            bpy.ops.mesh.primitive_cube_add(location=location)
+            obj = bpy.context.active_object
+            obj.name = name
+            obj.data.name = name + "_mesh"
+        else:
+            obj = bpy.data.objects.new(name, mesh)
+            bpy.context.scene.collection.objects.link(obj)
+            obj.location = location
+        if material is not None:
+            if not obj.data.materials:
+                obj.data.materials.append(material)
+        return obj
+
+    def link(obj):
+        if obj.name not in bpy.context.scene.collection.objects:
+            bpy.context.scene.collection.objects.link(obj)
+
+    # --- registration cycles ---
+    def case_register_cycles():
+        for _ in range(3):
+            meshforge.register()
+            check(hasattr(bpy.types.Scene, "meshforge"), "register adds scene property")
+            check(hasattr(bpy.ops.meshforge, "analyze"), "register adds analyze operator")
+            meshforge.unregister()
+            check(not hasattr(bpy.types.Scene, "meshforge"), "unregister removes scene property")
+        meshforge.register()
+    run_case(case_register_cycles)
+
+    # --- scan and plan on a synthetic scene ---
+    def case_scan_and_plan():
+        fresh_scene()
+        mat_a = bpy.data.materials.new("MatA")
+        mat_b = bpy.data.materials.new("MatB")
+        base = make_cube("Rock_A", (0, 0, 0), material=mat_a)
+        make_cube("Rock_B", (3, 0, 0), mesh=base.data, material=mat_a)  # instance: shared data
+        make_cube("Rock_C", (6, 0, 0), material=mat_a)                  # exact copy, own data
+        bpy.context.view_layer.update()
+        dup = bpy.data.meshes.new("Rock_Dup_mesh")
+        dup.from_pydata([v.co for v in base.data.vertices], [], [tuple(p.vertices) for p in base.data.polygons])
+        dup.update()
+        make_cube("Rock_D", (9, 0, 0), mesh=dup, material=mat_b)       # same geometry, other material
+        mod_obj = make_cube("Rock_E", (12, 0, 0), material=mat_a)
+        mod_obj.modifiers.new("Bevel", "BEVEL")                         # ineligible: modifier
+        objs = scan.scan_objects(bpy.context)
+        by_name = {o.name: o for o in objs}
+        check(len(objs) == 5, "scan finds 5 mesh objects")
+        check(by_name["Rock_A"].source_tris == 12, "cube source tris == 12")
+        check(by_name["Rock_E"].eligible is False and "modifier" in by_name["Rock_E"].ineligible_reason,
+              "object with modifier is ineligible")
+        check(by_name["Rock_A"].fingerprint == by_name["Rock_C"].fingerprint, "exact copies share fingerprint")
+        check(by_name["Rock_A"].fingerprint != by_name["Rock_D"].fingerprint or
+              by_name["Rock_A"].material_key != by_name["Rock_D"].material_key,
+              "different material not grouped")
+        plan = build_link_plan(objs)
+        flat = [(op.canonical, op.relink) for op in plan.operations]
+        log(f"PLAN {flat} skipped={plan.skipped}")
+        # Rock_A's mesh is instanced by Rock_B, so it is ineligible: no group is planned.
+        # This is the conservative choice; the test asserts it, not a merge.
+        check(plan.operations == (), "no link group when canonical mesh is already shared")
+        check(any("already shared" in s for s in plan.skipped), "shared mesh reported as skipped")
+        check(by_name["Rock_E"].ineligible_reason in plan.skipped[-1] or
+              any("Rock_E" in s for s in plan.skipped), "modifier object reported as skipped")
+    run_case(case_scan_and_plan)
+
+    # --- apply: originals preserved, output created, undo-able ---
+    def case_apply_preserves_originals():
+        fresh_scene()
+        mat = bpy.data.materials.new("Shared")
+        a = make_cube("Crate_A", (0, 0, 0), material=mat)
+        c = make_cube("Crate_C", (4, 0, 0), material=mat)
+        base_src_mesh = a.data.name
+        c_mesh_before = c.data.name
+        objs = scan.scan_objects(bpy.context)
+        plan = build_link_plan(objs)
+        check(len(plan.operations) == 1, "crate plan has one group")
+        sig = plan_signature(objs)
+        result = operations.apply_link_plan(bpy.context, plan, sig)
+        log(f"APPLY {result}")
+        check(result["created"] == 2, "apply creates two output copies")
+        out = bpy.data.collections.get(operations.OUTPUT_COLLECTION)
+        check(out is not None and len(out.objects) == 2, "output collection has 2 objects")
+        check(bpy.data.objects["Crate_C"].data.name == c_mesh_before, "original Crate_C keeps its mesh")
+        check(bpy.data.objects["Crate_A"].data.name == base_src_mesh, "original Crate_A keeps its mesh")
+        out_c = bpy.data.objects["Crate_C_MF"]
+        check(out_c.data.name == base_src_mesh, "output copy now uses canonical mesh")
+        check(tuple(out_c.matrix_world.translation) == tuple(c.matrix_world.translation),
+              "output copy keeps world location")
+        check(result["unique_meshes_before"] == 2 and result["unique_meshes_after"] == 1,
+              "unique mesh count 2 -> 1 in output")
+    run_case(case_apply_preserves_originals)
+
+    # --- stale plan refused, nothing created ---
+    def case_stale_plan_refused():
+        fresh_scene()
+        mat = bpy.data.materials.new("M")
+        make_cube("P1", (0, 0, 0), material=mat)
+        p2 = make_cube("P2", (3, 0, 0), material=mat)
+        objs = scan.scan_objects(bpy.context)
+        plan = build_link_plan(objs)
+        p2.location.x += 0  # no-op edit
+        make_cube("P3", (6, 0, 0), material=mat)  # scene changed after analysis
+        objs2 = scan.scan_objects(bpy.context)
+        try:
+            operations.apply_link_plan(bpy.context, plan, plan_signature(objs2))
+            check(False, "stale plan must raise")
+        except operations.StalePlanError:
+            check(True, "stale plan raises StalePlanError")
+        check(bpy.data.collections.get(operations.OUTPUT_COLLECTION) is None,
+              "stale plan creates no output collection")
+    run_case(case_stale_plan_refused)
+
+    # --- failure mid-apply cleans up partial output ---
+    def case_failure_rolls_back():
+        fresh_scene()
+        mat = bpy.data.materials.new("R")
+        make_cube("Q1", (0, 0, 0), material=mat)
+        make_cube("Q2", (3, 0, 0), material=mat)
+        objs = scan.scan_objects(bpy.context)
+        plan = build_link_plan(objs)
+        broken = plan.__class__(plan.signature, plan.operations, plan.skipped)
+        op = broken.operations[0]
+        from meshforge.core.plan import LinkOperation
+        broken = plan.__class__(plan.signature, (LinkOperation(op.op_id, "DoesNotExist", op.relink, "", ""),), ())
+        try:
+            operations.apply_link_plan(bpy.context, broken, plan_signature(objs))
+            check(False, "broken plan must raise")
+        except RuntimeError:
+            check(True, "broken plan raises RuntimeError")
+        check(bpy.data.collections.get(operations.OUTPUT_COLLECTION) is None,
+              "failed apply removes output collection")
+        check(bpy.data.objects.get("Q2_MF") is None, "failed apply removes partial copies")
+    run_case(case_failure_rolls_back)
+
+    # --- operators run through the real UI registration ---
+    def case_operators():
+        fresh_scene()
+        mat = bpy.data.materials.new("O")
+        make_cube("Op1", (0, 0, 0), material=mat)
+        make_cube("Op2", (3, 0, 0), material=mat)
+        res = bpy.ops.meshforge.analyze()
+        check(res == {"FINISHED"}, "analyze operator finishes")
+        res2 = bpy.ops.meshforge.apply_links()
+        check(res2 == {"FINISHED"}, "apply_links operator finishes")
+        check(bpy.data.collections.get(operations.OUTPUT_COLLECTION) is not None,
+              "apply_links operator creates output collection")
+    run_case(case_operators)
+
+    # --- repeated enable/disable cycles, no stale state ---
+    def case_repeat_cycles():
+        for _ in range(3):
+            meshforge.unregister()
+            meshforge.register()
+        fresh_scene()
+        check(bpy.ops.meshforge.analyze() == {"FINISHED"}, "analyze works after cycles")
+    run_case(case_repeat_cycles)
+
+    meshforge.unregister()
+
+except Exception:
+    failures.append("bootstrap")
+    log("BOOTSTRAP ERROR\n" + traceback.format_exc())
+
+log(f"SUMMARY passes={passes} failures={len(failures)} {failures}")
+log("END_OK" if not failures else "FAILED")
+_log.close()
+os._exit(0 if not failures else 1)

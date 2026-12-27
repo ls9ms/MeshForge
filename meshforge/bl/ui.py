@@ -18,12 +18,11 @@ from . import operations, scan
 _cache: dict = {}
 
 
-def _profile_items(self, context):
-    return [(k, p.label, "") for k, p in PROFILES.items()]
+_PROFILE_ITEMS = tuple((k, p.label, "") for k, p in PROFILES.items())
 
 
 class MeshForgeSettings(bpy.types.PropertyGroup):
-    profile: EnumProperty(name="Budget", items=_profile_items, default="desktop")
+    profile: EnumProperty(name="Budget", items=_PROFILE_ITEMS, default="desktop")
 
 
 class MESHFORGE_OT_analyze(Operator):
@@ -107,9 +106,20 @@ _classes = (MeshForgeSettings, MESHFORGE_OT_analyze, MESHFORGE_OT_apply_links, M
 
 
 def register():
-    for cls in _classes:
-        bpy.utils.register_class(cls)
-    bpy.types.Scene.meshforge = bpy.props.PointerProperty(type=MeshForgeSettings)
+    registered = []
+    try:
+        for cls in _classes:
+            bpy.utils.register_class(cls)
+            registered.append(cls)
+        bpy.types.Scene.meshforge = bpy.props.PointerProperty(type=MeshForgeSettings)
+    except Exception:
+        # Roll back partial registration so a retry starts clean.
+        for cls in reversed(registered):
+            try:
+                bpy.utils.unregister_class(cls)
+            except RuntimeError:
+                pass
+        raise
 
 
 def unregister():
@@ -117,4 +127,7 @@ def unregister():
         del bpy.types.Scene.meshforge
     _cache.clear()
     for cls in reversed(_classes):
-        bpy.utils.unregister_class(cls)
+        try:
+            bpy.utils.unregister_class(cls)
+        except RuntimeError:
+            pass  # not registered (e.g. a failed earlier register)
