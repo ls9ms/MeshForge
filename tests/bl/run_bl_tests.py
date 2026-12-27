@@ -244,7 +244,7 @@ try:
         paths = report_module.write_reports(bpy.context, out_dir, "desktop", timestamp_utc="2026-01-01T00:00:00Z")
         data = jsonmod.load(open(paths["json"], encoding="utf-8"))
         check(data["summary"]["mesh_objects"] == 2, "report JSON counts 2 mesh objects")
-        check(data["blender_version"] == "5.3.1", "report records Blender version")
+        check(data["blender_version"] == bpy.app.version_string, "report records the running Blender version")
         json_text = open(paths["json"], encoding="utf-8").read()
         check(out_dir not in json_text and "C:\\" not in json_text, "JSON contains no absolute paths")
         html_text = open(paths["html"], encoding="utf-8").read()
