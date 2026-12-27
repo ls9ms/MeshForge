@@ -1,4 +1,4 @@
-"""MeshForge N-panel and operators (bpy). UNVERIFIED in Blender.
+"""MeshForge N-panel and operators (bpy). Verified headless and in an isolated GUI session (Blender 4.2 LTS, 5.3.1).
 
 Analysis results are kept in a module-level cache of plain Python records
 (never bpy datablocks or evaluated meshes).
@@ -67,7 +67,10 @@ class MESHFORGE_OT_apply_links(Operator):
         except (operations.StalePlanError, RuntimeError) as exc:
             self.report({"ERROR"}, str(exc))
             return {"CANCELLED"}
-        self.report({"INFO"}, f"Created {result['created']} object(s)")
+        if result["created"] == 0:
+            self.report({"WARNING"}, "No exact duplicates to link; nothing created")
+            return {"CANCELLED"}
+        self.report({"INFO"}, f"Created {result['created']} object(s) in MeshForge_Optimized")
         return {"FINISHED"}
 
 

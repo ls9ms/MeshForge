@@ -1,0 +1,63 @@
+# CI for MeshForge. Written and checked locally; NOT yet run on GitHub (no push has been made).
+name: ci
+
+on:
+  push:
+    branches: [main, release/v1.0]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: pure-Python tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest discover -s tests -p "test_*.py" -v
+
+  blender:
+    # Runs only when the repository variable BLENDER_PORTABLE_URL is set to an official
+    # Blender download (blender.org) and BLENDER_PORTABLE_SHA256 holds its published checksum.
+    # Without them the job is skipped; nothing is downloaded from unofficial sources.
+    name: Blender ${{ matrix.blender }} (Windows)
+    if: ${{ vars.BLENDER_PORTABLE_URL != '' }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        blender: ["4.2", "4.5", "5.2"]
+    env:
+      BLENDER_PORTABLE_URL: ${{ vars.BLENDER_PORTABLE_URL }}
+      BLENDER_PORTABLE_SHA256: ${{ vars.BLENDER_PORTABLE_SHA256 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch and verify official Blender portable
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri $env:BLENDER_PORTABLE_URL -OutFile blender.zip
+          $h = (Get-FileHash blender.zip -Algorithm SHA256).Hash.ToLower()
+          if ($h -ne $env:BLENDER_PORTABLE_SHA256.ToLower()) { throw "checksum mismatch: $h" }
+          Expand-Archive blender.zip -DestinationPath blender
+          $exe = (Get-ChildItem blender -Recurse -Filter blender.exe | Select-Object -First 1).FullName
+          echo "BLENDER_EXE=$exe" >> $env:GITHUB_ENV
+      - name: Headless checks in isolated settings
+        shell: pwsh
+        run: python tools/run_blender_checks.py "$env:BLENDER_EXE" ci-${{ matrix.blender }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: checks-${{ matrix.blender }}
+          path: dist/checks/

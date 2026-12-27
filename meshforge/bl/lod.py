@@ -14,6 +14,7 @@ from .operations import StalePlanError
 
 COLLECTION = "MeshForge_LODs"
 _TMP_NAME = "_meshforge_lod_tmp"
+_TMP_COLL = "_meshforge_lod_tmp_coll"
 
 
 def create_lods(context, plan: LodPlan, current_signature: str) -> list[dict]:
@@ -23,8 +24,9 @@ def create_lods(context, plan: LodPlan, current_signature: str) -> list[dict]:
         return []
     if COLLECTION in bpy.data.collections:
         raise RuntimeError(f"collection '{COLLECTION}' already exists; remove it first")
+    existing_names = set(bpy.data.objects.keys())
     for item in plan.items:
-        if item.lod_name in bpy.data.objects:
+        if item.lod_name in existing_names:
             raise RuntimeError(f"object name already in use: {item.lod_name}")
 
     coll = bpy.data.collections.new(COLLECTION)
@@ -32,55 +34,66 @@ def create_lods(context, plan: LodPlan, current_signature: str) -> list[dict]:
     created_objs: list = []
     created_meshes: list = []
     results: list[dict] = []
+    # One scene evaluation for all items (not one per item): evaluating the whole scene per
+    # LOD made creation scale with objects x scene size.
+    tmp_coll = bpy.data.collections.new(_TMP_COLL)
+    context.scene.collection.children.link(tmp_coll)
+    tmp_items: list = []
     try:
         for item in plan.items:
             src = bpy.data.objects.get(item.source)
             if src is None or src.type != "MESH":
                 raise RuntimeError(f"source object '{item.source}' missing")
-
             tmp_mesh = src.data.copy()
-            tmp_obj = bpy.data.objects.new(_TMP_NAME, tmp_mesh)
-            context.scene.collection.objects.link(tmp_obj)
-            try:
-                mod = tmp_obj.modifiers.new("MF_Decimate", "DECIMATE")
-                mod.decimate_type = "COLLAPSE"
-                mod.ratio = item.ratio
-                mod.use_collapse_triangulate = True
-                context.view_layer.update()
-                depsgraph = context.evaluated_depsgraph_get()
-                lod_mesh = bpy.data.meshes.new_from_object(tmp_obj.evaluated_get(depsgraph))
-            finally:
-                bpy.data.objects.remove(tmp_obj, do_unlink=True)
-                bpy.data.meshes.remove(tmp_mesh)
+            tmp_obj = bpy.data.objects.new(f"{_TMP_NAME}_{len(tmp_items)}", tmp_mesh)
+            tmp_coll.objects.link(tmp_obj)
+            mod = tmp_obj.modifiers.new("MF_Decimate", "DECIMATE")
+            mod.decimate_type = "COLLAPSE"
+            mod.ratio = item.ratio
+            mod.use_collapse_triangulate = True
+            tmp_items.append((item, src, tmp_obj, tmp_mesh))
 
-            lod_mesh.name = item.lod_name
-            created_meshes.append(lod_mesh)
-            # new_from_object already carries materials; reset to the source list exactly.
-            lod_mesh.materials.clear()
-            for mat in src.data.materials:
-                lod_mesh.materials.append(mat)
-            lod_obj = bpy.data.objects.new(item.lod_name, lod_mesh)
-            lod_obj.matrix_world = src.matrix_world.copy()
-            coll.objects.link(lod_obj)
-            lod_obj.select_set(False)  # after linking: only linked objects have a selection state
-            created_objs.append(lod_obj)
+        context.view_layer.update()
+        depsgraph = context.evaluated_depsgraph_get()
+        evaluated = [(item, src, tmp_obj.evaluated_get(depsgraph)) for item, src, tmp_obj, _ in tmp_items]
+        lod_meshes = [(item, src, bpy.data.meshes.new_from_object(ev)) for item, src, ev in evaluated]
+        # batch_remove: one removal per datablock is super-linear in scene size (measured).
+        bpy.data.batch_remove([t[2] for t in tmp_items])
+        bpy.data.batch_remove([t[3] for t in tmp_items])
+        tmp_items = []
+        context.scene.collection.children.unlink(tmp_coll)
+        bpy.data.collections.remove(tmp_coll)
+        for item, src, lod_mesh in lod_meshes:
+                lod_mesh.name = item.lod_name
+                created_meshes.append(lod_mesh)
+                # new_from_object already carries materials; reset to the source list exactly.
+                lod_mesh.materials.clear()
+                for mat in src.data.materials:
+                    lod_mesh.materials.append(mat)
+                lod_obj = bpy.data.objects.new(item.lod_name, lod_mesh)
+                lod_obj.matrix_world = src.matrix_world.copy()
+                coll.objects.link(lod_obj)
+                lod_obj.select_set(False)  # after linking: only linked objects have a selection state
+                created_objs.append(lod_obj)
 
-            actual = triangles_from_face_sizes(p.loop_total for p in lod_mesh.polygons)
-            results.append({
-                "object": lod_obj.name,
-                "source": item.source,
-                "ratio": item.ratio,
-                "source_tris": item.source_tris,
-                "target_tris": item.target_tris,
-                "actual_tris": actual,
-            })
+                actual = triangles_from_face_sizes(p.loop_total for p in lod_mesh.polygons)
+                results.append({
+                    "object": lod_obj.name,
+                    "source": item.source,
+                    "ratio": item.ratio,
+                    "source_tris": item.source_tris,
+                    "target_tris": item.target_tris,
+                    "actual_tris": actual,
+                })
         return results
     except Exception:
-        for obj in created_objs:
-            bpy.data.objects.remove(obj, do_unlink=True)
-        for mesh in created_meshes:
-            if mesh.users == 0:
-                bpy.data.meshes.remove(mesh)
+        live_tmp = [t for t in tmp_items if t[2].name in bpy.data.objects]
+        bpy.data.batch_remove([t[2] for t in live_tmp])
+        bpy.data.batch_remove([t[3] for t in tmp_items if t[3].users == 0 and t[3].name in bpy.data.meshes])
+        if tmp_coll.name in bpy.data.collections:
+            bpy.data.collections.remove(tmp_coll)
+        bpy.data.batch_remove([o for o in created_objs if o.name in bpy.data.objects])
+        bpy.data.batch_remove([m for m in created_meshes if m.name in bpy.data.meshes and m.users == 0])
         if coll.name in bpy.data.collections:
             bpy.data.collections.remove(coll)
         raise

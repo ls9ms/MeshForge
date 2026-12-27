@@ -17,7 +17,7 @@ ARGS = sys.argv[sys.argv.index("--") + 1:]
 OUTDIR, LOG = ARGS[0], ARGS[1]
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 REPEATS = 3
-SIZES = [("small", 200), ("medium", 2000), ("large", 5000)]
+SIZES = [("small", 200), ("medium", 2000), ("large", 5000), ("xlarge", 10000)]
 
 _fh = open(LOG, "w", encoding="utf-8", buffering=1)
 
@@ -69,6 +69,13 @@ def build_scene(bpy, count: int):
     bpy.context.view_layer.update()
 
 
+def once(fn):
+    """Time one run of a destructive operation (apply, LOD). Returns (seconds, result)."""
+    t0 = time.perf_counter()
+    result = fn()
+    return time.perf_counter() - t0, result
+
+
 def timed(fn, repeats=REPEATS):
     samples = []
     result = None
@@ -83,7 +90,10 @@ try:
     import bpy
     sys.path.insert(0, REPO)
     import meshforge  # noqa: F401
-    from meshforge.bl import report as report_module, scan
+    from meshforge.bl import operations, report as report_module, scan
+    from meshforge.bl.lod import create_lods as lod_create, current_signature as lod_current_signature
+    from meshforge.core.lod import plan_lods
+    from meshforge.core.plan import plan_signature
     from meshforge.core.budget import get_profile
     from meshforge.core.plan import build_link_plan
     from meshforge.core.rules import evaluate
@@ -127,6 +137,23 @@ try:
             "report_kb": size_kb,
             "peak_working_set_mb": peak_working_set_mb(),
         }
+        # Optimization timings, each on a fresh scene of this size (no leftover output between runs).
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        build_scene(bpy, count)
+        objs_o = scan.scan_objects(bpy.context)
+        plan_o = build_link_plan(objs_o)
+        t_apply, _ = once(lambda: operations.apply_link_plan(bpy.context, plan_o, plan_signature(objs_o)))
+        apply_objs = len(bpy.data.collections[operations.OUTPUT_COLLECTION].objects)
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        build_scene(bpy, count)
+        objs_l = scan.scan_objects(bpy.context)
+        lod_plan = plan_lods(objs_l)
+        lod_sig = lod_current_signature(bpy.context)
+        t_lod, lod_results = once(lambda: lod_create(bpy.context, lod_plan, lod_sig))
+        row["apply_s"] = round(t_apply, 4)
+        row["apply_output_objects"] = apply_objs
+        row["lod_s"] = round(t_lod, 4)
+        row["lod_objects"] = len(lod_results)
         rows.append(row)
         log("ROW " + json.dumps(row))
         bpy.ops.wm.read_factory_settings(use_empty=True)

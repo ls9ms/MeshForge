@@ -5,7 +5,7 @@ Thanks for helping. This project is early and changes quickly.
 ## Setup
 
 - Python 3.12+ for the pure core and unit tests.
-- Blender 5.3.1 for integration tests (the tests locate the launcher from `tests/bl/*`, see below).
+- Official Blender portable builds for integration tests: 4.2 LTS and 5.3.1 are verified. Download them from blender.org and check the published SHA-256 before use. Keep them outside any folder you use for your own Blender.
 
 ## Run the tests
 
@@ -13,13 +13,21 @@ Thanks for helping. This project is early and changes quickly.
 python -m unittest discover -s tests -v
 ```
 
-Blender integration (headless, one job at a time):
+Blender checks, one Blender at a time, in isolated settings (no changes to your own Blender profile):
 
 ```powershell
-blender -b --factory-startup --python tests/bl/run_bl_tests.py -- dist\logs\suite.log
+python tools/run_blender_checks.py "<path-to-blender.exe>" <name> --zip dist\release\meshforge-0.1.0.zip
 ```
 
-Check the last line of the log: `END_OK` or `FAILED`. The Blender launcher prints nothing on Windows Store installs, so the log is the only result.
+This runs the integration suite, the GLB round trip, and (with `--zip`) installs the ZIP into a fresh config, runs the installed-package check, and removes it. Logs go to `dist/checks/<name>/`. The GUI undo check needs a display and runs separately: `tests/bl/undo_check.py`.
+
+Release ZIP (uses Blender's own builder and validator, and includes `LICENSE`):
+
+```powershell
+python tools/build_release.py "<path-to-blender.exe>"
+```
+
+Check the last line of each log: `END_OK` or `FAILED`. The Blender Store launcher prints nothing, so logs are the only result.
 
 ## Rules for changes
 

@@ -26,7 +26,7 @@ def apply_link_plan(context, plan: Plan, current_signature: str) -> dict:
 
     scene = context.scene
     if OUTPUT_COLLECTION in bpy.data.collections:
-        raise RuntimeError(f"collection '{OUTPUT_COLLECTION}' already exists; remove it first")
+        raise RuntimeError(f"'{OUTPUT_COLLECTION}' already exists. Delete or rename it, then run Create Optimized Copy again")
 
     out = bpy.data.collections.new(OUTPUT_COLLECTION)
     created: list = []
@@ -73,11 +73,8 @@ def apply_link_plan(context, plan: Plan, current_signature: str) -> dict:
             "unique_meshes_after": after,
         }
     except Exception:
-        for obj in created:
-            bpy.data.objects.remove(obj, do_unlink=True)
-        for mesh in created_meshes:
-            if mesh.users == 0:
-                bpy.data.meshes.remove(mesh)
+        bpy.data.batch_remove([o for o in created if o.name in bpy.data.objects])
+        bpy.data.batch_remove([m for m in created_meshes if m.name in bpy.data.meshes and m.users == 0])
         if out.name in bpy.data.collections:
             bpy.data.collections.remove(out)
         raise
