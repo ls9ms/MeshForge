@@ -29,6 +29,29 @@ on this machine when the prototype was built.
    Exact duplicates (identical vertex order, quantized coordinates, face lists, and material slots) are
    re-pointed to one shared mesh in the copies. Originals are never edited. Stale plans are refused.
 
+## Reports
+
+Analyze → **Write Report** writes `meshforge_report.json`, `meshforge_report_objects.csv` and
+`meshforge_report.html` to a folder you choose. Reports contain object, mesh, material and image names,
+but no file paths or machine identifiers. HTML escapes all names; CSV neutralizes spreadsheet formulas.
+
+## Benchmark (synthetic scenes)
+
+Machine: Windows 11, 16 logical CPUs, 32 GB RAM, Blender 5.3.1 headless, Python 3.13.13.
+Scenes: UV spheres (16×8), half unique meshes, half exact duplicates of 10 shapes, built via the data API.
+Method: median of 3 wall-clock runs (`time.perf_counter`) in `tests/bl/benchmark.py`.
+Peak memory is the whole Blender process working set (includes Blender startup), not scan-only.
+Other Blender sessions were open on this machine during the run.
+
+| Scene | Objects | Unique meshes | Evaluated tris | Scan (s) | Report incl. rescan (s) | Report size (KB) | Peak working set (MB) |
+|---|---|---|---|---|---|---|---|
+| small | 200 | 110 | 44,800 | 0.08 | 0.10 | 121 | 214 |
+| medium | 2,000 | 1,010 | 448,000 | 1.28 | 1.15 | 1,194 | 291 |
+| large | 5,000 | 2,510 | 1,120,000 | 4.58 | 5.46 | 2,989 | 429 |
+
+Scan cost is roughly 0.9 ms per object here, dominated by per-object evaluated-mesh conversion.
+Not measured: frame rate, GPU memory, engine load time.
+
 ## Limits
 
 - Duplicates with different vertex order are not detected (conservative; no false merges).

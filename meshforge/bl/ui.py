@@ -121,6 +121,24 @@ class MESHFORGE_OT_export_glb(Operator, ExportHelper):
         return {"FINISHED"}
 
 
+class MESHFORGE_OT_export_report(Operator):
+    bl_idname = "meshforge.export_report"
+    bl_label = "Write Report"
+    bl_description = "Write JSON, CSV and HTML reports of the current scene to a folder"
+    bl_options = {"REGISTER"}
+    directory: StringProperty(name="Folder", subtype="DIR_PATH")
+
+    def execute(self, context):
+        from . import report as report_module
+        try:
+            paths = report_module.write_reports(context, self.directory, context.scene.meshforge.profile)
+        except (ValueError, OSError) as exc:
+            self.report({"ERROR"}, str(exc))
+            return {"CANCELLED"}
+        self.report({"INFO"}, f"Wrote {len(paths)} report files")
+        return {"FINISHED"}
+
+
 class MESHFORGE_PT_panel(Panel):
     bl_label = "MeshForge"
     bl_idname = "MESHFORGE_PT_panel"
@@ -155,10 +173,12 @@ class MESHFORGE_PT_panel(Panel):
         layout.separator()
         layout.operator(MESHFORGE_OT_create_lods.bl_idname, icon="MOD_DECIM")
         layout.operator(MESHFORGE_OT_export_glb.bl_idname, icon="EXPORT")
+        layout.operator(MESHFORGE_OT_export_report.bl_idname, icon="TEXT")
 
 
 _classes = (MeshForgeSettings, MESHFORGE_OT_analyze, MESHFORGE_OT_apply_links,
-            MESHFORGE_OT_create_lods, MESHFORGE_OT_export_glb, MESHFORGE_PT_panel)
+            MESHFORGE_OT_create_lods, MESHFORGE_OT_export_glb, MESHFORGE_OT_export_report,
+            MESHFORGE_PT_panel)
 
 
 def register():

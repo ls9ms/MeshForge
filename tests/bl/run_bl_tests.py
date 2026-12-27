@@ -226,6 +226,36 @@ try:
         check(os.path.exists(out) and os.path.getsize(out) > 0, "export_glb writes a GLB file")
     run_case(case_lod_export_operators)
 
+    # --- report files: parse, escaping, CSV row count ---
+    def case_reports():
+        import csv as csvmod
+        import json as jsonmod
+        fresh_scene()
+        mat = bpy.data.materials.new("Mat<b>")
+        make_cube("<i>Name</i>", (0, 0, 0), material=mat)
+        make_cube("=Evil", (3, 0, 0), material=mat)
+        from meshforge.bl import report as report_module
+        out_dir = os.path.dirname(LOG_PATH)
+        paths = report_module.write_reports(bpy.context, out_dir, "desktop", timestamp_utc="2026-01-01T00:00:00Z")
+        data = jsonmod.load(open(paths["json"], encoding="utf-8"))
+        check(data["summary"]["mesh_objects"] == 2, "report JSON counts 2 mesh objects")
+        check(data["blender_version"] == "5.3.1", "report records Blender version")
+        json_text = open(paths["json"], encoding="utf-8").read()
+        check(out_dir not in json_text and "C:\\" not in json_text, "JSON contains no absolute paths")
+        html_text = open(paths["html"], encoding="utf-8").read()
+        check("<i>Name</i>" not in html_text and "&lt;i&gt;Name&lt;/i&gt;" in html_text, "HTML escapes object names")
+        check("Mat&lt;b&gt;" in html_text, "HTML escapes material names")
+        rows = list(csvmod.reader(open(paths["csv"], encoding="utf-8")))
+        check(len(rows) == 3, "CSV has header + 2 object rows")
+        check("'=Evil" in [r[0] for r in rows[1:]], "CSV neutralizes formula-like names")
+        check(os.path.isfile(paths["json"]) and os.path.isfile(paths["html"]), "report files written")
+        try:
+            report_module.write_reports(bpy.context, os.path.join(out_dir, "no_such_dir"), "desktop")
+            check(False, "missing folder must raise")
+        except ValueError:
+            check(True, "missing folder raises ValueError")
+    run_case(case_reports)
+
     # --- repeated enable/disable cycles, no stale state ---
     def case_repeat_cycles():
         for _ in range(3):
