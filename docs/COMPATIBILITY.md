@@ -18,6 +18,22 @@ Machine: Windows 11 Pro 10.0.26300, AMD Ryzen 7 5800X (Zen 3), 32 GB RAM.
 Platforms: Windows 11 x64 only. macOS and Linux are untested, and the CI workflow that would test them
 (`.github/workflows/ci.yml`) has not been run on GitHub.
 
+## Measured performance (Blender 4.2.23, same machine)
+
+Benchmark (`tests/bl/benchmark.py`), seconds, single run per step:
+
+| Objects | Scan | Apply | Create LODs | Peak working set |
+|---|---|---|---|---|
+| 200 | 0.05 | 0.01 | 0.42 | 158 MB |
+| 2,000 | 0.45 | 0.55 | 4.6 | 246 MB |
+| 5,000 | 0.66 | 1.6 | 13.7 | 476 MB |
+| 10,000 | 1.25 | 7.1 | 110.9 | 964 MB |
+
+Create LODs grows faster than linearly: 2x objects took about 8x the time between 5,000 and 10,000.
+A profile at 5,000 objects (15,000 LOD items) took 75 s; that run is not directly comparable to the benchmark row.
+Cause not isolated. Two fixes were tried and reverted because they did not help (chunked decimation: 160 s; per-step timers showed cost spread across rename, material reset and linking).
+Practical guidance: scenes above about 5,000 objects will spend minutes on Create LODs. Scan and Apply stay in seconds.
+
 ## What the checks cover
 
 - Integration suite (`tests/bl/run_bl_tests.py`): scan, optimized copies, rollback on failure, stale-plan refusal, LOD creation, export validation, report writing, panel contract, repeated register cycles, hierarchy and animation skips, hidden flag, selection preservation, a 1500-object scene.
