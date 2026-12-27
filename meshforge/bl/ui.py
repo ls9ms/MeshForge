@@ -1,0 +1,120 @@
+"""MeshForge N-panel and operators (bpy). UNVERIFIED in Blender.
+
+Analysis results are kept in a module-level cache of plain Python records
+(never bpy datablocks or evaluated meshes).
+"""
+from __future__ import annotations
+
+import bpy
+from bpy.props import EnumProperty
+from bpy.types import Operator, Panel
+
+from ..core.budget import PROFILES, get_profile
+from ..core.metrics import summarize
+from ..core.plan import build_link_plan
+from ..core.rules import evaluate
+from . import operations, scan
+
+_cache: dict = {}
+
+
+def _profile_items(self, context):
+    return [(k, p.label, "") for k, p in PROFILES.items()]
+
+
+class MeshForgeSettings(bpy.types.PropertyGroup):
+    profile: EnumProperty(name="Budget", items=_profile_items, default="desktop")
+
+
+class MESHFORGE_OT_analyze(Operator):
+    bl_idname = "meshforge.analyze"
+    bl_label = "Analyze Scene"
+    bl_description = "Scan mesh objects and images in this scene (read-only)"
+    bl_options = {"REGISTER"}
+
+    def execute(self, context):
+        profile = get_profile(context.scene.meshforge.profile)
+        objects = scan.scan_objects(context)
+        images = scan.scan_images()
+        _cache.clear()
+        _cache.update(
+            profile=profile,
+            summary=summarize(objects, images),
+            findings=evaluate(objects, images, profile),
+            plan=build_link_plan(objects),
+            objects=objects,
+        )
+        self.report({"INFO"}, f"{len(_cache['findings'])} finding(s)")
+        return {"FINISHED"}
+
+
+class MESHFORGE_OT_apply_links(Operator):
+    bl_idname = "meshforge.apply_links"
+    bl_label = "Create Optimized Copy"
+    bl_description = "Create MeshForge_Optimized with duplicate objects sharing one mesh. Originals untouched"
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        plan = _cache.get("plan")
+        if plan is None:
+            self.report({"ERROR"}, "Run Analyze first")
+            return {"CANCELLED"}
+        objects = scan.scan_objects(context)
+        from ..core.plan import plan_signature
+        try:
+            result = operations.apply_link_plan(context, plan, plan_signature(objects))
+        except (operations.StalePlanError, RuntimeError) as exc:
+            self.report({"ERROR"}, str(exc))
+            return {"CANCELLED"}
+        self.report({"INFO"}, f"Created {result['created']} object(s)")
+        return {"FINISHED"}
+
+
+class MESHFORGE_PT_panel(Panel):
+    bl_label = "MeshForge"
+    bl_idname = "MESHFORGE_PT_panel"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "MeshForge"
+
+    def draw(self, context):
+        layout = self.layout
+        layout.prop(context.scene.meshforge, "profile")
+        layout.operator(MESHFORGE_OT_analyze.bl_idname, icon="VIEWZOOM")
+        if not _cache:
+            layout.label(text="Analyze to see findings.")
+            return
+        s = _cache["summary"]
+        box = layout.box()
+        box.label(text=f"Objects: {s.mesh_objects}  Unique meshes: {s.unique_meshes}")
+        box.label(text=f"Evaluated tris: {s.evaluated_tris_total:,}")
+        box.label(text=f"Materials: {s.unique_materials}  Images: {s.unique_images} (missing {s.missing_images})")
+        box.label(text=f"Hidden objects: {s.hidden_objects}")
+        layout.label(text="Findings (highest severity first):")
+        for f in _cache["findings"][:12]:
+            col = layout.column(align=True)
+            col.label(text=f"[{f.severity}] {f.rule_id} {f.title}", icon="ERROR" if f.severity == "critical" else "INFO")
+            col.label(text=f"  {f.evidence}")
+        plan = _cache["plan"]
+        layout.separator()
+        layout.label(text=f"Link plan: {len(plan.operations)} group(s), {plan.relinked_count} object(s)")
+        if plan.skipped:
+            layout.label(text=f"Skipped ineligible: {len(plan.skipped)}")
+        layout.operator(MESHFORGE_OT_apply_links.bl_idname, icon="DUPLICATE")
+
+
+_classes = (MeshForgeSettings, MESHFORGE_OT_analyze, MESHFORGE_OT_apply_links, MESHFORGE_PT_panel)
+
+
+def register():
+    for cls in _classes:
+        bpy.utils.register_class(cls)
+    bpy.types.Scene.meshforge = bpy.props.PointerProperty(type=MeshForgeSettings)
+
+
+def unregister():
+    if hasattr(bpy.types.Scene, "meshforge"):
+        del bpy.types.Scene.meshforge
+    _cache.clear()
+    for cls in reversed(_classes):
+        bpy.utils.unregister_class(cls)
