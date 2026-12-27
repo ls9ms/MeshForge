@@ -36,15 +36,24 @@ def main():
         sys.exit(3)
     os.makedirs(dest, exist_ok=True)
     zip_path = os.path.join(dest, os.path.basename(url))
-    if local:
-        shutil.copyfile(local, zip_path)
-    else:
-        with urllib.request.urlopen(url, timeout=900) as r, open(zip_path, "wb") as f:
-            shutil.copyfileobj(r, f)
-    got = sha256_of(zip_path)
-    if got != expected:
+    got = None
+    for attempt in range(1, 4):  # a corrupted transfer is retried; a persistent mismatch fails
+        if local:
+            shutil.copyfile(local, zip_path)
+        else:
+            req = urllib.request.Request(url, headers={"User-Agent": "MeshForge-CI/1.0"})  # default urllib UA is refused (403)
+            with urllib.request.urlopen(req, timeout=900) as r, open(zip_path, "wb") as f:
+                shutil.copyfileobj(r, f)
+        got = sha256_of(zip_path)
+        if got == expected:
+            break
+        print(f"attempt {attempt}: CHECKSUM MISMATCH got {got}, expected {expected}", file=sys.stderr)
         os.remove(zip_path)
-        print(f"CHECKSUM MISMATCH: got {got}, expected {expected}", file=sys.stderr)
+        if local:
+            break
+    else:
+        print("giving up after 3 attempts", file=sys.stderr)
+    if got != expected:
         sys.exit(2)
     print(f"SHA256 OK {got}")
     with zipfile.ZipFile(zip_path) as z:
