@@ -39,7 +39,7 @@ never in a user's normal Blender profile.
 
 Budget profiles (mobile, desktop, hero) are example defaults, not engine limits.
 
-## Verification (0.1.0 beta)
+## Verification (1.0.0 candidate; see docs/COMPATIBILITY.md for the exact matrix)
 
 | Check | Result |
 |---|---|
@@ -74,7 +74,7 @@ Not measured: frame rate, GPU memory, engine load time.
 
 ## Install
 
-1. Build the package with Blender's own builder, which also validates it: `python tools/build_release.py <path-to-blender.exe>` (writes `dist/release/meshforge-0.1.0.zip` and a `.sha256`).
+1. Build the package with Blender's own builder, which also validates it: `python tools/build_release.py <path-to-blender.exe>` (writes `dist/release/meshforge-1.0.0.zip` and a `.sha256`).
 2. In Blender, open Preferences > Get Extensions, use the menu arrow, choose "Install from Disk", and
    pick the ZIP. The install menu path is not verified in 5.3.1 and may differ.
 3. Open the 3D Viewport sidebar (N) and select the **MeshForge** tab.

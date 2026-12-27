@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.0 (stable candidate, local only; not published)
+
+- Fixed: optimized copies never share mesh data with originals (previously could).
+- Fixed: optimized copies and LODs no longer come out selected; user selection unchanged.
+- Fixed: LOD creation was super-linear (whole-scene evaluation per item; one-at-a-time datablock removal). Now one evaluation and bulk removal.
+- Fixed: GLB export failed when run from a Python-called operator (context fix).
+- Fixed: LOD and apply rollback leave no partial output.
+- Changed: release ZIP built with Blender's official `extension build`, validated with `extension validate`, and includes LICENSE.
+- Changed: clearer messages for "nothing to link" and an existing output collection.
+- Added: integration regression checks (hierarchy, animation, hidden flag, selection, 1500-object scene); isolated runner; benchmark with apply and LOD timings; CI workflow (not run).
+- Verified: see docs/COMPATIBILITY.md. Blender 4.5 LTS and 5.2 LTS did not start on the test machine (not verified).
+
 ## 0.1.0 (beta, public GitHub pre-release)
 
 - Scene analysis: object, mesh, material, image and triangle metrics with budget profiles (example defaults).

@@ -20,7 +20,7 @@ from .rules import Finding
 
 REPORT_SCHEMA = 1
 GENERATOR = "MeshForge"
-GENERATOR_VERSION = "0.1.0"
+GENERATOR_VERSION = "1.0.0"
 
 ASSUMPTIONS = [
     "Triangle counts are polygon fan triangulations (n-gon -> n-2 triangles).",

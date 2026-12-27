@@ -3,7 +3,7 @@
 ## Install
 
 1. Build or download `meshforge-<version>.zip` and its `.sha256` file. Verify the hash first.
-2. In Blender 4.2+, install the ZIP from disk (Preferences → Get Extensions → install from disk; menu names may differ by version). The menu path was not verified in the GUI.
+2. Install the ZIP from disk: Preferences → Get Extensions → install from disk. Verified headlessly in 4.2.23 and 5.3.1 with the same ZIP; the exact menu path was not checked in the GUI. Blender 4.5 and 5.2 are not verified (see docs/COMPATIBILITY.md).
 3. Enable **MeshForge**. The panel appears in the 3D Viewport sidebar (press N), tab **MeshForge**.
 
 Tested: Blender 5.3.1 (Windows 11). Blender 4.2+ is the declared minimum but not tested.
@@ -19,7 +19,7 @@ Tested: Blender 5.3.1 (Windows 11). Blender 4.2+ is the declared minimum but not
    - **Export LODs as GLB**: checks the LOD objects first and writes a `.glb` plus a `.manifest.json`.
    - **Write Report**: JSON, CSV and HTML of the scene, with no file paths.
 
-The optimized-copy and LOD operators are registered with Blender's undo flag. Ctrl+Z restores the scene, selection, and data after Apply and Create LODs (verified in Blender 5.3.1 with an isolated GUI check).
+The optimized-copy and LOD operators are registered with Blender's undo flag. Ctrl+Z restores the scene, selection, and data after Apply and Create LODs (verified with an isolated GUI check in Blender 4.2.23 LTS and 5.3.1; see docs/COMPATIBILITY.md).
 
 ## What is never changed automatically
 

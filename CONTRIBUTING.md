@@ -16,7 +16,7 @@ python -m unittest discover -s tests -v
 Blender checks, one Blender at a time, in isolated settings (no changes to your own Blender profile):
 
 ```powershell
-python tools/run_blender_checks.py "<path-to-blender.exe>" <name> --zip dist\release\meshforge-0.1.0.zip
+python tools/run_blender_checks.py "<path-to-blender.exe>" <name> --zip dist\release\meshforge-1.0.0.zip
 ```
 
 This runs the integration suite, the GLB round trip, and (with `--zip`) installs the ZIP into a fresh config, runs the installed-package check, and removes it. Logs go to `dist/checks/<name>/`. The GUI undo check needs a display and runs separately: `tests/bl/undo_check.py`.
