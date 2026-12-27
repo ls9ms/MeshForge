@@ -256,6 +256,64 @@ try:
             check(True, "missing folder raises ValueError")
     run_case(case_reports)
 
+    # --- panel contract: real draw() code runs and shows the expected items (not a visual check) ---
+    def case_panel_contract():
+        import types
+        p = ui.MESHFORGE_PT_panel
+        check(p.bl_space_type == "VIEW_3D" and p.bl_region_type == "UI" and p.bl_category == "MeshForge",
+              "panel registered in VIEW_3D sidebar under MeshForge tab")
+
+        class RecLayout:
+            def __init__(self):
+                self.items = []
+
+            def _rec(self, kind, **kw):
+                self.items.append((kind, kw))
+
+            def label(self, text="", icon=None):
+                self._rec("label", text=text)
+
+            def prop(self, data, name, **kw):
+                self._rec("prop", name=name)
+
+            def operator(self, idname, icon=None, text=None):
+                self._rec("operator", idname=idname)
+
+            def separator(self):
+                self._rec("separator")
+
+            def box(self):
+                return self
+
+            def column(self, align=False):
+                return self
+
+        fresh_scene()
+        mat = bpy.data.materials.new("Panel")
+        make_cube("PanelA", (0, 0, 0), material=mat)
+        make_cube("PanelB", (3, 0, 0), material=mat)
+
+        ui._cache.clear()  # earlier cases leave results cached; this check needs the pre-Analyze state
+        before = types.SimpleNamespace(layout=RecLayout())
+        p.draw(before, bpy.context)
+        labels = [kw.get("text") for k, kw in before.layout.items if k == "label"]
+        check("Analyze to see findings." in labels, "panel before Analyze shows the prompt")
+
+        bpy.ops.meshforge.analyze()
+        after = types.SimpleNamespace(layout=RecLayout())
+        p.draw(after, bpy.context)
+        kinds = [k for k, _ in after.layout.items]
+        labels = [kw.get("text") or "" for k, kw in after.layout.items if k == "label"]
+        ops = [kw.get("idname") for k, kw in after.layout.items if k == "operator"]
+        check(any(t.startswith("Objects:") for t in labels), "panel shows object totals after Analyze")
+        check(any(t.startswith("Evaluated tris:") for t in labels), "panel shows evaluated triangles")
+        check(any(t.startswith("Findings") for t in labels), "panel shows findings header")
+        check(set(ops) == {"meshforge.analyze", "meshforge.apply_links", "meshforge.create_lods",
+                           "meshforge.export_glb", "meshforge.export_report"},
+              "panel exposes all five operators")
+        check("prop" in kinds, "panel shows the budget profile selector")
+    run_case(case_panel_contract)
+
     # --- repeated enable/disable cycles, no stale state ---
     def case_repeat_cycles():
         for _ in range(3):

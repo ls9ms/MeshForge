@@ -10,7 +10,7 @@ optimized copies. **Status: early prototype. Not yet run inside Blender.**
 | Pure-Python core (metrics, budgets, fingerprints, rules, plans) | Implemented, 32 unit tests pass (`python -m unittest discover -s tests`) |
 | Scene scan (`meshforge/bl/scan.py`) | Verified headless in Blender 5.3.1 (34 checks) |
 | Apply link plan to a new collection (`meshforge/bl/operations.py`) | Verified headless in Blender 5.3.1, incl. rollback and stale-plan refusal |
-| N-panel UI (`meshforge/bl/ui.py`) | Operators and register/unregister verified; panel drawing not visually checked |
+| N-panel UI (`meshforge/bl/ui.py`) | Operators, register/unregister, and the panel's draw code (recorded layout: category, labels, operators) verified headless. **Visual check PENDING**: no screenshot of the panel has been captured. A GUI capture attempt only showed the Item tab; the MeshForge tab did not switch |
 | Extension ZIP (`tools/build_extension.py`) | Installed into an isolated Blender 5.3.1 config; enable/disable/re-enable and operators verified (8 checks) |
 | LOD copies LOD1–3 (`meshforge/bl/lod.py`) | Verified headless: actual triangle counts, originals untouched, rollback |
 | Export validation + GLB export (`meshforge/bl/export.py`) | Verified: blocking errors (negative scale, name collisions), GLB reimported in a separate process and matched against a manifest (triangles, dimensions, world location, materials) |
@@ -57,6 +57,13 @@ Speed-up came from two changes, found with cProfile (`tests/bl/profile_scan.py`)
 
 Evaluated mesh conversion now runs only for objects with modifiers, particle systems or instancing.
 Not measured: frame rate, GPU memory, engine load time.
+
+## Documentation
+
+- [User guide](docs/USER_GUIDE.md): install, quickstart, troubleshooting, FAQ
+- [Architecture](docs/ARCHITECTURE.md)
+- [Contributing](CONTRIBUTING.md), [Code of conduct](CODE_OF_CONDUCT.md), [Changelog](CHANGELOG.md)
+- [License proposal](docs/LICENSE_PROPOSAL.md): proposal only; no LICENSE file is applied yet
 
 ## Limits
 
