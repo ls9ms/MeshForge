@@ -8,10 +8,10 @@ optimized copies. **Status: early prototype. Not yet run inside Blender.**
 | Area | State |
 |---|---|
 | Pure-Python core (metrics, budgets, fingerprints, rules, plans) | Implemented, 32 unit tests pass (`python -m unittest discover -s tests`) |
-| Scene scan (`meshforge/bl/scan.py`) | Written, **not executed in Blender** |
-| Apply link plan to a new collection (`meshforge/bl/operations.py`) | Written, **not executed in Blender** |
-| N-panel UI (`meshforge/bl/ui.py`) | Written, **not executed in Blender** |
-| Extension ZIP (`tools/build_extension.py`) | Builds; **not installed in Blender** |
+| Scene scan (`meshforge/bl/scan.py`) | Verified headless in Blender 5.3.1 (34 checks) |
+| Apply link plan to a new collection (`meshforge/bl/operations.py`) | Verified headless in Blender 5.3.1, incl. rollback and stale-plan refusal |
+| N-panel UI (`meshforge/bl/ui.py`) | Operators and register/unregister verified; panel drawing not visually checked |
+| Extension ZIP (`tools/build_extension.py`) | Installed into an isolated Blender 5.3.1 config; enable/disable/re-enable and operators verified (8 checks) |
 | LODs, decimation, texture atlasing, export validation, reports | Not implemented |
 
 Target: Blender 4.2+ extension manifest. Blender 5.3.1 is the intended test version but was not available

@@ -33,7 +33,8 @@ def main() -> int:
             if fn.endswith(".pyc"):
                 continue
             full = os.path.join(dirpath, fn)
-            files.append((os.path.relpath(full, ROOT).replace(os.sep, "/"), full))
+            # Blender requires blender_manifest.toml at the ZIP root, so paths are relative to PKG.
+            files.append((os.path.relpath(full, PKG).replace(os.sep, "/"), full))
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
         for arc, full in files:
             info = zipfile.ZipInfo(arc, date_time=FIXED_TIME)
