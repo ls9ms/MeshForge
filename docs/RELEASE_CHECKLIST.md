@@ -18,3 +18,30 @@ Status: published as a public GitHub pre-release. Items marked **owner** were de
 - [x] **Owner:** release destination chosen: public GitHub repository ls9ms/MeshForge, pre-release https://github.com/ls9ms/MeshForge/releases/tag/v0.1.0-beta.
 - [x] Publication: repository created as Public; audited commit bc35f43 pushed to main; pre-release v0.1.0-beta published with meshforge-0.1.0.zip, SHA-256 4b398c39df5852faf6ab23b40ead3da71b1340c7c69911d0e2f19aa104ccea94 (matches the local build).
 - [x] **Owner:** copyright holder kept as "MeshForge contributors".
+
+## 1.0.0 (stable candidate, local only; nothing published)
+
+- [x] Version 1.0.0 in manifest and report generator; changelog entry.
+- [x] Official package built with `tools/build_release.py` under Blender 4.2.23 and 5.3.1: identical archive, SHA-256 `372e019e069e699efddb28e8df763ca4f81469e7a89fe922e154ec2375953d5c`.
+- [x] `extension validate` exit 0 on the 1.0.0 ZIP (4.2.23 and 5.3.1).
+- [x] LICENSE included at the ZIP root; no `__pycache__` or `.pyc` entries.
+- [x] Integration 69/69 on 4.2.23 and 5.3.1.
+- [x] GUI undo check passes on 4.2.23 and 5.3.1 (isolated).
+- [x] Installed ZIP: 8/8 on 4.2.23 and 5.3.1; uninstall verified on 4.2.23.
+- [x] GLB round trip on 4.2.23 and 5.3.1.
+- [x] Compatibility matrix written (docs/COMPATIBILITY.md) with verified and untested rows.
+- [ ] Blender 4.5.17 LTS and 5.2.5 LTS: **not verified.** Both exit at startup on the test machine (exit -1058471934, no output). Not patched. Needs an alternative environment or CI runner. See gate below.
+- [ ] macOS and Linux: untested. CI workflow written, not run.
+- [x] Fixtures are generated in code; no proprietary or external assets; tracked binary is only the cropped panel screenshot.
+- [x] Accessibility review of the panel: every operator has a tooltip; findings carry severity as text.
+- [ ] Owner: approve publishing the stable release (none done).
+- [ ] Owner: approve CI runs on GitHub (see gate below).
+- [ ] Owner: confirm the copyright holder name stays "MeshForge contributors".
+
+### Gate for owner approval (narrow)
+
+Nothing below has been done. Each item needs an explicit yes.
+
+1. **Run CI on GitHub** for `release/v1.0`: the existing workflow runs unit tests on Ubuntu, Windows and macOS. Blender matrix runs only if the repository variables `BLENDER_PORTABLE_URL` and `BLENDER_PORTABLE_SHA256` are set to official blender.org values. This needs a push of the branch, which has not been approved.
+2. **Try 4.5.17 and 5.2.5 on a GitHub Windows runner**, which has a different CPU. Results would be CI evidence only, not local verification.
+3. **Publish** the 1.0.0 ZIP as a GitHub release (not a pre-release). Requires the SHA-256 above to match the published asset.
