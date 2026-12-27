@@ -19,7 +19,7 @@
 
 - Blender 4.2 LTS and later other than 5.3.1 (declared minimum 4.2.0 is untested).
 - macOS and Linux.
-- Visual check of the N-panel: pending. No screenshot of the MeshForge tab has been captured.
+- Visual check of the N-panel passed in Blender 5.3.1 (see README evidence image).
 - No texture atlasing, no collision proxies, no engine formats beyond glTF/GLB.
 
 ## Known limits

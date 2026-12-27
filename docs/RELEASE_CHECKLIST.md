@@ -10,7 +10,8 @@ Status is as of the local release candidate. Items marked **owner** need the own
 - [x] Installed ZIP enable/disable/re-enable passes in an isolated config.
 - [x] GLB export round trip passes (build and verify in separate processes).
 - [x] ZIP includes `LICENSE` at its root; build refuses if `LICENSE` is missing.
-- [ ] N-panel visual check: pending. Automated sidebar clicks did not switch to the MeshForge tab.
+- [x] N-panel visual check passed: a person opened the MeshForge tab in an isolated Blender 5.3.1 window with the installed ZIP and a 15-object fixture, and saw the populated panel (Desktop (example) profile; Objects 15, Unique meshes 14, Evaluated tris 51,640, MF004, link plan 1 group / 10 objects, 3 skipped; all four buttons visible). Evidence: docs/evidence/meshforge_panel_visual_check.png (cropped to the panel; no title bar or path). Automated clicks had failed earlier because the startup splash was in front; the splash was dismissed by hand.
+- [ ] Blender's own `extension validate` command: exited 1 with no output in this environment; manifest checked with a TOML parser instead.
 - [ ] Blender 4.2 LTS and other versions: untested.
 - [ ] macOS and Linux: untested.
 - [x] History and secrets audit: no personal paths, owner email, or Elemental Arsenal references in tracked files, untracked files, or full git history diffs; author identity is generic.

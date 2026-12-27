@@ -46,7 +46,7 @@ Budget profiles (mobile, desktop, hero) are example defaults, not engine limits.
 | Undo check (`tests/bl/undo_check.py`, isolated GUI session) | Apply and LOD undo restore the scene, selection, and data exactly; Analyze, GLB export, and report export change nothing |
 | Installed ZIP (`tests/bl/check_installed_zip.py`, isolated config) | Install, enable, operators, disable, re-enable: 8 of 8 pass |
 | GLB round trip (`tests/bl/lod_export_roundtrip.py` build + verify, separate processes) | Object set, triangles, dimensions, world location, and materials match the manifest |
-| Visual check of the N-panel | **Pending.** No screenshot of the MeshForge tab has been captured. Automated clicks did not switch the sidebar tab. The panel's draw code is verified headless |
+| Visual check of the N-panel (isolated Blender 5.3.1 window, fixture with 15 objects) | **Passed.** A person opened the MeshForge tab and saw the populated panel: Analyze Scene, summary, MF004 finding, link plan (1 group, 10 objects, 3 skipped), and the Create Optimized Copy, Create LODs, Export LODs as GLB, and Write Report buttons. No operator was clicked. Evidence: [docs/evidence/meshforge_panel_visual_check.png](docs/evidence/meshforge_panel_visual_check.png) (cropped to the panel) |
 
 ## Benchmark (synthetic scenes)
 
