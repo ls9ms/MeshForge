@@ -1,6 +1,6 @@
 # License decision record
 
-Status: **approved by the owner and applied** as GPL-3.0-or-later. `LICENSE` holds the official GPL-3.0 text, copied from a local copy of the license file. Copyright holder: "MeshForge contributors". Nothing is published.
+Status: **approved by the owner and applied** as GPL-3.0-or-later. `LICENSE` holds the official GPL-3.0 text, copied from a local copy of the license file. Copyright holder: "MeshForge contributors". Published as part of the 0.1.0 beta pre-release.
 
 The sections below are the original proposal, kept for the record.
 

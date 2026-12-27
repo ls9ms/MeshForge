@@ -1,6 +1,8 @@
 # MeshForge 0.1.0 beta: release notes
 
-**Release candidate. Local only; not published.**
+**0.1.0 beta: public GitHub pre-release.** https://github.com/ls9ms/MeshForge/releases/tag/v0.1.0-beta
+
+Asset `meshforge-0.1.0.zip`, SHA-256 `4b398c39df5852faf6ab23b40ead3da71b1340c7c69911d0e2f19aa104ccea94`.
 
 ## What it does
 

@@ -1,6 +1,6 @@
 # 0.1 beta release checklist
 
-Status is as of the local release candidate. Items marked **owner** need the owner's decision.
+Status: published as a public GitHub pre-release. Items marked **owner** were decided by the owner.
 
 - [x] License: GPL-3.0-or-later applied (`LICENSE`), manifest matches.
 - [x] Manifest: id `meshforge`, version `0.1.0`, `blender_version_min` `4.2.0`, tagline 64 characters or fewer.
@@ -15,5 +15,6 @@ Status is as of the local release candidate. Items marked **owner** need the own
 - [ ] Blender 4.2 LTS and other versions: untested.
 - [ ] macOS and Linux: untested.
 - [x] History and secrets audit: no personal paths, owner email, or Elemental Arsenal references in tracked files, untracked files, or full git history diffs; author identity is generic.
-- [ ] **Owner:** choose the final release destination. Nothing has been pushed, published, or uploaded.
-- [ ] **Owner:** confirm the copyright holder name ("MeshForge contributors" is the current placeholder).
+- [x] **Owner:** release destination chosen: public GitHub repository ls9ms/MeshForge, pre-release https://github.com/ls9ms/MeshForge/releases/tag/v0.1.0-beta.
+- [x] Publication: repository created as Public; audited commit bc35f43 pushed to main; pre-release v0.1.0-beta published with meshforge-0.1.0.zip, SHA-256 4b398c39df5852faf6ab23b40ead3da71b1340c7c69911d0e2f19aa104ccea94 (matches the local build).
+- [x] **Owner:** copyright holder kept as "MeshForge contributors".

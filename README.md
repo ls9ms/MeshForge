@@ -4,7 +4,9 @@ MeshForge is a Blender extension for inspecting a scene against a triangle budge
 optimized copies. Every mutating action is an explicit button press, leaves the originals untouched,
 and is registered with Blender's undo system.
 
-**Status: 0.1.0 beta (release candidate, local only). Not published.**
+**Status: 0.1.0 beta, public GitHub pre-release.** Repository: https://github.com/ls9ms/MeshForge. Pre-release: https://github.com/ls9ms/MeshForge/releases/tag/v0.1.0-beta
+
+Release asset `meshforge-0.1.0.zip`, SHA-256 `4b398c39df5852faf6ab23b40ead3da71b1340c7c69911d0e2f19aa104ccea94`.
 
 ## Tested versions
 
