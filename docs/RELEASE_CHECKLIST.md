@@ -38,10 +38,14 @@ Status: published as a public GitHub pre-release. Items marked **owner** were de
 - [ ] Owner: approve CI runs on GitHub (see gate below).
 - [ ] Owner: confirm the copyright holder name stays "MeshForge contributors".
 
+### CI matrix (repaired, local only)
+
+`.github/workflows/ci.yml`: one row per exact official build, each with its own mirror.blender.org URL and SHA-256 from the official checksum file: 4.2.23, 4.5.17, 5.2.5 (Windows x64 ZIP). Per row: verified download (before extraction), `blender --version` must report the exact version (startup failure, timeout and version mismatch are logged distinctly; `tools/verify_blender_build.py`), official `extension build` and `validate`, headless checks, install, installed-package check, uninstall. Logs and the package are archived; Blender binaries are not. Local evidence: the 4.2.23 row ran end to end; 4.5.17 and 5.2.5 fail at version check with exit 0xC0E90002 on this machine, as before. Whether GitHub runners start those builds is unknown until CI runs.
+
 ### Gate for owner approval (narrow)
 
 Nothing below has been done. Each item needs an explicit yes.
 
-1. **Run CI on GitHub** for `release/v1.0`: the existing workflow runs unit tests on Ubuntu, Windows and macOS. Blender matrix runs only if the repository variables `BLENDER_PORTABLE_URL` and `BLENDER_PORTABLE_SHA256` are set to official blender.org values. This needs a push of the branch, which has not been approved.
-2. **Try 4.5.17 and 5.2.5 on a GitHub Windows runner**, which has a different CPU. Results would be CI evidence only, not local verification.
+1. **Run CI on GitHub**: push `release/v1.0` and run the `ci` workflow (unit tests on three OSes; Blender rows 4.2.23, 4.5.17, 5.2.5 on Windows). Needs your approval to push; nothing else is requested (no secrets, no repository settings).
+2. **Read the 4.5.17 and 5.2.5 results on GitHub runners.** Those runners may have a different CPU. Results are CI evidence only, not local verification.
 3. **Publish** the 1.0.0 ZIP as a GitHub release (not a pre-release). Requires the SHA-256 above to match the published asset.

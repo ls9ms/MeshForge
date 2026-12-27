@@ -5,6 +5,7 @@ on:
   push:
     branches: [main, release/v1.0]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,6 +14,7 @@ jobs:
   unit:
     name: pure-Python tests (${{ matrix.os }}, Python ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -26,38 +28,77 @@ jobs:
       - run: python -m unittest discover -s tests -p "test_*.py" -v
 
   blender:
-    # Runs only when the repository variable BLENDER_PORTABLE_URL is set to an official
-    # Blender download (blender.org) and BLENDER_PORTABLE_SHA256 holds its published checksum.
-    # Without them the job is skipped; nothing is downloaded from unofficial sources.
-    name: Blender ${{ matrix.blender }} (Windows)
-    if: ${{ vars.BLENDER_PORTABLE_URL != '' }}
+    # One row per exact official Blender Windows x64 portable build. Each row pins its own
+    # download URL and SHA-256 (from the official checksum files). The download is verified
+    # before extraction, then blender --version must report the exact version, then the
+    # official extension build/validate and the headless checks run. Nothing is shared between rows.
+    name: Blender ${{ matrix.version }} (Windows)
     runs-on: windows-latest
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        blender: ["4.2", "4.5", "5.2"]
-    env:
-      BLENDER_PORTABLE_URL: ${{ vars.BLENDER_PORTABLE_URL }}
-      BLENDER_PORTABLE_SHA256: ${{ vars.BLENDER_PORTABLE_SHA256 }}
+        include:
+          - version: "4.2.23"
+            url: "https://mirror.blender.org/release/Blender4.2/blender-4.2.23-windows-x64.zip"
+            sha256: "82e791475779a7342424a480bdde9a20b43710da9264c60346125aa16cd910cb"
+          - version: "4.5.17"
+            url: "https://mirror.blender.org/release/Blender4.5/blender-4.5.17-windows-x64.zip"
+            sha256: "282b9bfc14065d6341c0d70d83992f80bde09d99e0099bff260c94bbec93803d"
+          - version: "5.2.5"
+            url: "https://mirror.blender.org/release/Blender5.2/blender-5.2.5-windows-x64.zip"
+            sha256: "1fad54a676c3bb08fdcb5a2ae1eaaf02f8c492af02bd5ca292bcdbb28b6bb29a"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Fetch and verify official Blender portable
-        shell: pwsh
+
+      - name: Download and verify official Blender (checksum before extraction)
+        shell: bash
+        env:
+          URL: ${{ matrix.url }}
+          SHA256: ${{ matrix.sha256 }}
+          VERSION: ${{ matrix.version }}
         run: |
-          Invoke-WebRequest -Uri $env:BLENDER_PORTABLE_URL -OutFile blender.zip
-          $h = (Get-FileHash blender.zip -Algorithm SHA256).Hash.ToLower()
-          if ($h -ne $env:BLENDER_PORTABLE_SHA256.ToLower()) { throw "checksum mismatch: $h" }
-          Expand-Archive blender.zip -DestinationPath blender
-          $exe = (Get-ChildItem blender -Recurse -Filter blender.exe | Select-Object -First 1).FullName
-          echo "BLENDER_EXE=$exe" >> $env:GITHUB_ENV
-      - name: Headless checks in isolated settings
-        shell: pwsh
-        run: python tools/run_blender_checks.py "$env:BLENDER_EXE" ci-${{ matrix.blender }}
-      - uses: actions/upload-artifact@v4
+          set -euo pipefail
+          dest="$RUNNER_TEMP/blender-$VERSION"   # outside the repo: binaries are never uploaded
+          python tools/fetch_blender.py "$URL" "$SHA256" "$dest" | tee "$RUNNER_TEMP/fetch-$VERSION.txt"
+          exe="$(tail -n 1 "$RUNNER_TEMP/fetch-$VERSION.txt")"
+          echo "BLENDER_EXE=$exe" >> "$GITHUB_ENV"
+
+      - name: Verify the binary reports the expected version (startup failures labelled)
+        shell: bash
+        env:
+          VERSION: ${{ matrix.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist/logs
+          python tools/verify_blender_build.py "$BLENDER_EXE" "$VERSION" "dist/logs/version-$VERSION.log"
+
+      - name: Official package build and validate (blender extension build and validate)
+        shell: bash
+        env:
+          VERSION: ${{ matrix.version }}
+        run: |
+          set -euo pipefail
+          python tools/build_release.py "$BLENDER_EXE" | tee "dist/logs/build-$VERSION.log"
+
+      - name: Headless checks, install, installed-package check, uninstall
+        shell: bash
+        env:
+          VERSION: ${{ matrix.version }}
+        run: |
+          set -euo pipefail
+          python tools/run_blender_checks.py "$BLENDER_EXE" "ci-$VERSION" --zip dist/release/meshforge-1.0.0.zip
+
+      - name: Archive logs and package (no Blender binaries)
         if: always()
+        uses: actions/upload-artifact@v4
         with:
-          name: checks-${{ matrix.blender }}
-          path: dist/checks/
+          name: meshforge-checks-${{ matrix.version }}
+          path: |
+            dist/logs/
+            dist/checks/
+            dist/release/
+          if-no-files-found: warn

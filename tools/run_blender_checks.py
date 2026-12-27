@@ -36,12 +36,16 @@ def main():
 
     def blender_run(label, extra, log_path, timeout=900):
         """extra is the full Blender argument list after -b --factory-startup; log_path is what the script writes."""
-        p = subprocess.run([blender, "-b", "--factory-startup", *extra], env=env,
-                           capture_output=True, text=True, timeout=timeout)
+        try:
+            p = subprocess.run([blender, "-b", "--factory-startup", *extra], env=env,
+                               capture_output=True, text=True, timeout=timeout)
+            code = p.returncode
+        except subprocess.TimeoutExpired:
+            code = f"TIMEOUT after {timeout}s"
         text = open(log_path, encoding="utf-8").read() if os.path.exists(log_path) else ""
-        ok = p.returncode == 0 and "END_OK" in text
+        ok = code == 0 and "END_OK" in text
         results[label] = ok
-        print(f"{label}: {'PASS' if ok else 'FAIL'} (exit {p.returncode})", flush=True)
+        print(f"{label}: {'PASS' if ok else 'FAIL'} (exit {code})", flush=True)
         return text
 
     integ = os.path.join(out, "integration.log")
@@ -56,8 +60,11 @@ def main():
     blender_run("roundtrip_verify", ["--python", os.path.join(TESTS, "lod_export_roundtrip.py"), "--", "verify", rt, rv], rv)
 
     if zip_path:
-        ok = subprocess.run([blender, "-b", "--factory-startup", "--command", "extension", "install-file",
-                             "-r", "user_default", "-e", zip_path], env=env, capture_output=True, text=True, timeout=600).returncode == 0
+        try:
+            ok = subprocess.run([blender, "-b", "--factory-startup", "--command", "extension", "install-file",
+                                 "-r", "user_default", "-e", zip_path], env=env, capture_output=True, text=True, timeout=600).returncode == 0
+        except subprocess.TimeoutExpired:
+            ok = False
         results["install"] = ok
         print(f"install: {'PASS' if ok else 'FAIL'}", flush=True)
         if ok:

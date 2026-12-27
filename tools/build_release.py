@@ -16,6 +16,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 PKG = os.path.join(ROOT, "meshforge")
 STAGE = os.path.join(ROOT, "dist", "stage")
 OUT = os.path.join(ROOT, "dist", "release")
+FIXED_MTIME = 1767225600  # 2026-01-01 00:00:00 UTC
 
 
 def run(args):
@@ -37,6 +38,10 @@ def main():
     shutil.copytree(PKG, os.path.join(STAGE, "meshforge"),
                     ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     shutil.copy2(os.path.join(ROOT, "LICENSE"), os.path.join(STAGE, "meshforge", "LICENSE"))
+    # Fixed modification times so the archive bytes depend only on content, not checkout time.
+    for dirpath, _dirs, files in os.walk(STAGE):
+        for name in files:
+            os.utime(os.path.join(dirpath, name), (FIXED_MTIME, FIXED_MTIME))
     if os.path.exists(OUT):
         shutil.rmtree(OUT)
     os.makedirs(OUT)
