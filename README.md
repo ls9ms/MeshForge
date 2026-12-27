@@ -4,99 +4,80 @@ MeshForge is a Blender extension for inspecting a scene against a triangle budge
 optimized copies. Every mutating action is an explicit button press, leaves the originals untouched,
 and is registered with Blender's undo system.
 
-**Status: 0.1.0 beta, public GitHub pre-release.** Repository: https://github.com/ls9ms/MeshForge. Pre-release: https://github.com/ls9ms/MeshForge/releases/tag/v0.1.0-beta
-
-Release asset `meshforge-0.1.0.zip`, SHA-256 `4b398c39df5852faf6ab23b40ead3da71b1340c7c69911d0e2f19aa104ccea94`.
-
-## Tested versions
-
-| Item | Tested | Declared but not tested |
-|---|---|---|
-| Blender | 5.3.1 (Microsoft Store build), Windows 11 | 4.2 LTS and later (`blender_version_min = "4.2.0"`) |
-| Python in Blender | 3.13.13 | - |
-| Other OS | none | macOS, Linux |
-
-All automated tests ran headless or in an isolated GUI session with a separate user config folder,
-never in a user's normal Blender profile.
-
-## Features
-
-- **Analyze Scene** (read-only): mesh objects, evaluated triangle counts, materials, hidden objects,
-  texture sizes, and findings MF001-MF008 (object count, per-object and scene triangle budgets,
-  exact duplicate groups, material slot count, oversized textures, missing images, degenerate faces).
-- **Create Optimized Copy**: copies scanned objects into a new `MeshForge_Optimized` collection and
-  points exact duplicates at one shared mesh in the copies. Stale plans (scene changed since Analyze)
-  are refused. Failed runs remove partial output.
-- **Create LODs**: adds `LOD1`/`LOD2`/`LOD3` copies (50%, 25%, 10% triangles) with a Decimate
-  modifier applied to a temporary copy, in a `MeshForge_LODs` collection. Small objects (under 200
-  triangles) and objects with modifiers, animation, shape keys, hierarchy, or library links are skipped
-  with a reason.
-- **Export LODs as GLB**: validates the objects (EX001-EX005: negative scale, non-uniform scale, unsafe
-  names, over-budget, name collisions). Blocking errors stop the export. Writes a `.glb` and a
-  `.manifest.json` next to it. Exports only the selected objects; the selection is restored afterwards.
-- **Write Report**: `meshforge_report.json`, `meshforge_report_objects.csv`, `meshforge_report.html`.
-  No file paths or machine identifiers. HTML escapes all names; CSV neutralizes spreadsheet formulas.
-
-Budget profiles (mobile, desktop, hero) are example defaults, not engine limits.
-
-## Verification (1.0.0 candidate; see docs/COMPATIBILITY.md for the exact matrix)
-
-| Check | Result |
-|---|---|
-| Unit tests (`python -m unittest discover -s tests`) | 54 pass |
-| Blender integration suite (`tests/bl/run_bl_tests.py`, headless) | 54 of 54 pass |
-| Undo check (`tests/bl/undo_check.py`, isolated GUI session) | Apply and LOD undo restore the scene, selection, and data exactly; Analyze, GLB export, and report export change nothing |
-| Installed ZIP (`tests/bl/check_installed_zip.py`, isolated config) | Install, enable, operators, disable, re-enable: 8 of 8 pass |
-| GLB round trip (`tests/bl/lod_export_roundtrip.py` build + verify, separate processes) | Object set, triangles, dimensions, world location, and materials match the manifest |
-| Visual check of the N-panel (isolated Blender 5.3.1 window, fixture with 15 objects) | **Passed.** A person opened the MeshForge tab and saw the populated panel: Analyze Scene, summary, MF004 finding, link plan (1 group, 10 objects, 3 skipped), and the Create Optimized Copy, Create LODs, Export LODs as GLB, and Write Report buttons. No operator was clicked. Evidence: [docs/evidence/meshforge_panel_visual_check.png](docs/evidence/meshforge_panel_visual_check.png) (cropped to the panel) |
-
-## Benchmark (synthetic scenes)
-
-Machine: Windows 11, 16 logical CPUs, 32 GB RAM, Blender 5.3.1 headless, Python 3.13.13.
-Scenes: UV spheres (16x8), half unique meshes, half exact duplicates of 10 shapes, built via the data API.
-Method: median of 3 wall-clock runs (`time.perf_counter`) in `tests/bl/benchmark.py`.
-Peak memory is the whole Blender process working set (includes Blender startup), not scan-only.
-Other Blender sessions were open on this machine during the run.
-
-| Scene | Objects | Unique meshes | Evaluated tris | Scan (s) before -> after | Report incl. rescan (s) | Report size (KB) | Peak working set (MB) |
-|---|---|---|---|---|---|---|---|
-| small | 200 | 110 | 44,800 | 0.08 -> 0.03 | 0.04 | 121 | 214 |
-| medium | 2,000 | 1,010 | 448,000 | 1.28 -> 0.30 | 0.34 | 1,194 | 293 |
-| large | 5,000 | 2,510 | 1,120,000 | 4.58 -> 0.74 | 0.85 | 2,989 | 435 |
-
-The scan speed-up came from two changes, found with cProfile (`tests/bl/profile_scan.py`):
-- `Object.children` is a Python property that scans every object, so calling it per object was quadratic.
-  Parent names are now collected in one pass.
-- Mesh data is read once per datablock with bulk `foreach_get`, and the fingerprint hashes integer arrays
-  instead of formatting every vertex as text. Fingerprints are only compared within one run.
-
-Not measured: frame rate, GPU memory, engine load time.
+**Status: 1.0.0 stable, public release.** Download: [meshforge-1.0.0.zip](https://github.com/ls9ms/MeshForge/releases/download/v1.0.0/meshforge-1.0.0.zip)
+(SHA-256 `fae46dcfd5f9c39f0641d41a21ab3b5d70c6843aa64286b9396d8392b447fd36`).
+Release page: https://github.com/ls9ms/MeshForge/releases/tag/v1.0.0. Earlier beta: [v0.1.0-beta](https://github.com/ls9ms/MeshForge/releases/tag/v0.1.0-beta).
 
 ## Install
 
-1. Build the package with Blender's own builder, which also validates it: `python tools/build_release.py <path-to-blender.exe>` (writes `dist/release/meshforge-1.0.0.zip` and a `.sha256`).
-2. In Blender, open Preferences > Get Extensions, use the menu arrow, choose "Install from Disk", and
-   pick the ZIP. The install menu path is not verified in 5.3.1 and may differ.
+1. Download `meshforge-1.0.0.zip` from the [v1.0.0 release](https://github.com/ls9ms/MeshForge/releases/tag/v1.0.0) and check its SHA-256.
+2. In Blender 4.2 LTS or later, open Edit > Preferences > Get Extensions, use the menu arrow, choose "Install from Disk", and pick the ZIP.
 3. Open the 3D Viewport sidebar (N) and select the **MeshForge** tab.
 
-See [docs/USER_GUIDE.md](docs/USER_GUIDE.md) for the full workflow and troubleshooting.
+Full workflow and troubleshooting: [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
+
+## What it does
+
+- **Analyze Scene** (read-only): mesh objects, evaluated triangles, materials, textures, and findings
+  MF001-MF008 (object count, per-object and scene budgets, exact duplicate groups, material slots,
+  oversized textures, missing images, degenerate faces).
+- **Create Optimized Copy**: copies objects into `MeshForge_Optimized`. Exact duplicates share one new
+  mesh in the copies. Originals are never edited. Stale plans (scene changed since Analyze) are refused.
+- **Create LODs**: LOD1-LOD3 copies at 50%, 25% and 10% of triangles in `MeshForge_LODs`. Sources are never edited.
+- **Export LODs as GLB**: checks EX001-EX005 (negative or non-uniform scale, unsafe names, over budget,
+  name collisions). Blocking problems stop the export. Writes a `.glb` and a `.manifest.json`.
+- **Write Report**: JSON, CSV and HTML. No file paths or machine identifiers.
+
+Budget profiles (mobile, desktop, hero) are example defaults, not engine limits.
+
+## Demo (synthetic scene, measured)
+
+Scene: 200 UV spheres built in code (10 shapes; half have their own mesh, half reuse a shape mesh). No external assets.
+Measured headless on Blender 4.2.23 with `dist/launch-kit/demo/measure_demo.py` (log kept locally):
+
+| Step | Before | After |
+|---|---|---|
+| Scene objects / triangles | 200 / 44,800 | 200 / 44,800 (originals unchanged) |
+| Optimized copies | 0 | 100 objects in `MeshForge_Optimized`, sharing 5 mesh datablocks |
+| LODs | 0 | 300 objects in `MeshForge_LODs` (LOD1 11,200 + LOD2 5,600 + LOD3 2,200 triangles) from 100 eligible sources; 100 shared-mesh sources skipped with a reason |
+
+Video or GIF demo: see the launch kit (not yet recorded).
+
+## Verification (1.0.0)
+
+| Check | Result |
+|---|---|
+| Blender 4.2.23 LTS, official portable build, Windows x64 | Build, `extension validate`, integration suite (69/69), installed-package check, uninstall, GLB round trip all pass on the final ZIP |
+| Blender 4.5.17 LTS, 5.2.5 LTS, Windows x64 (GitHub Actions only) | All CI steps pass (build, validate, integration, install, installed check, uninstall). These builds do not start on the maintainer's local machine, so the result comes from CI only |
+| Blender 5.3.1 (Store build), Windows 11 | Integration 69/69, undo, installed package, GLB round trip, on an earlier 1.0.0 build |
+| Unit tests (`python -m unittest discover -s tests`) | Pass on Ubuntu and Windows in CI, Python 3.11 and 3.12 |
+| macOS and Linux Blender | **Not tested.** The macOS unit-test jobs were canceled by the CI runner before they ran |
+
+Exact matrix and measured performance: [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
 ## Limits
 
-- Export is glTF/GLB only. The GLB is checked by Blender's own importer, not by any game engine.
+- Export is glTF/GLB only. The GLB is checked with Blender's own importer, not with any game engine.
 - No texture atlasing or downscaling, no collision proxies, no FBX or other engine formats.
-- Duplicates with different vertex order are not detected (conservative; no false merges).
-- Objects with modifiers, animation, shape keys, hierarchy, library links, or already-shared mesh data are skipped.
-- Originals never share mesh data with the optimized copies, so editing a copy in Edit Mode never changes an original. Duplicate copies share one new mesh, so editing one of them edits all of them.
+- Objects with modifiers, animation, shape keys, hierarchy, library links, or already-shared mesh data are skipped with a reason.
+- Duplicate copies share one new mesh, so editing one of them edits all of them. Originals never share mesh data with the copies.
+- LOD creation slows down faster than linearly with scene size: about 14 s at 5,000 objects and 111 s at 10,000 on the test machine. Scan and Apply stay in seconds.
 - Triangle counts are not frame-rate measurements.
-- Untested on macOS, Linux, and Blender versions other than 5.3.1.
+
+## Feedback and contributing
+
+Bug reports, compatibility reports (Blender version and OS, with what you ran) and questions are welcome
+as [GitHub issues](https://github.com/ls9ms/MeshForge/issues). Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+
+If MeshForge saves you time, a star on the repository helps other people find it. No pressure, and thanks for trying it.
 
 ## Documentation
 
 - [User guide](docs/USER_GUIDE.md)
 - [Architecture](docs/ARCHITECTURE.md)
+- [Compatibility](docs/COMPATIBILITY.md)
 - [Contributing](CONTRIBUTING.md), [Code of conduct](CODE_OF_CONDUCT.md), [Changelog](CHANGELOG.md)
-- [Release notes](RELEASE_NOTES.md), [Beta checklist](docs/RELEASE_CHECKLIST.md)
+- [Release notes](RELEASE_NOTES.md), [Release checklist](docs/RELEASE_CHECKLIST.md)
 
 ## Tests
 
@@ -104,7 +85,7 @@ See [docs/USER_GUIDE.md](docs/USER_GUIDE.md) for the full workflow and troublesh
 python -m unittest discover -s tests -v
 ```
 
-Blender tests need Blender and are run through the launcher (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+Blender tests need Blender and run through the scripts in `tools/` and `tests/bl/` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 Release build (uses Blender's own builder and validator; pass the Blender executable):
 
