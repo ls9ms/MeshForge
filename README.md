@@ -1,87 +1,110 @@
 # MeshForge
 
-Blender extension (proposed) for inspecting scenes against budget profiles and creating
-optimized copies. **Status: early prototype. Not yet run inside Blender.**
+MeshForge is a Blender extension for inspecting a scene against a triangle budget and creating
+optimized copies. Every mutating action is an explicit button press, leaves the originals untouched,
+and is registered with Blender's undo system.
 
-## Status (honest)
+**Status: 0.1.0 beta (release candidate, local only). Not published.**
 
-| Area | State |
+## Tested versions
+
+| Item | Tested | Declared but not tested |
+|---|---|---|
+| Blender | 5.3.1 (Microsoft Store build), Windows 11 | 4.2 LTS and later (`blender_version_min = "4.2.0"`) |
+| Python in Blender | 3.13.13 | - |
+| Other OS | none | macOS, Linux |
+
+All automated tests ran headless or in an isolated GUI session with a separate user config folder,
+never in a user's normal Blender profile.
+
+## Features
+
+- **Analyze Scene** (read-only): mesh objects, evaluated triangle counts, materials, hidden objects,
+  texture sizes, and findings MF001-MF008 (object count, per-object and scene triangle budgets,
+  exact duplicate groups, material slot count, oversized textures, missing images, degenerate faces).
+- **Create Optimized Copy**: copies scanned objects into a new `MeshForge_Optimized` collection and
+  points exact duplicates at one shared mesh in the copies. Stale plans (scene changed since Analyze)
+  are refused. Failed runs remove partial output.
+- **Create LODs**: adds `LOD1`/`LOD2`/`LOD3` copies (50%, 25%, 10% triangles) with a Decimate
+  modifier applied to a temporary copy, in a `MeshForge_LODs` collection. Small objects (under 200
+  triangles) and objects with modifiers, animation, shape keys, hierarchy, or library links are skipped
+  with a reason.
+- **Export LODs as GLB**: validates the objects (EX001-EX005: negative scale, non-uniform scale, unsafe
+  names, over-budget, name collisions). Blocking errors stop the export. Writes a `.glb` and a
+  `.manifest.json` next to it. Exports only the selected objects; the selection is restored afterwards.
+- **Write Report**: `meshforge_report.json`, `meshforge_report_objects.csv`, `meshforge_report.html`.
+  No file paths or machine identifiers. HTML escapes all names; CSV neutralizes spreadsheet formulas.
+
+Budget profiles (mobile, desktop, hero) are example defaults, not engine limits.
+
+## Verification (0.1.0 beta)
+
+| Check | Result |
 |---|---|
-| Pure-Python core (metrics, budgets, fingerprints, rules, plans) | Implemented, 32 unit tests pass (`python -m unittest discover -s tests`) |
-| Scene scan (`meshforge/bl/scan.py`) | Verified headless in Blender 5.3.1 (34 checks) |
-| Apply link plan to a new collection (`meshforge/bl/operations.py`) | Verified headless in Blender 5.3.1, incl. rollback and stale-plan refusal |
-| N-panel UI (`meshforge/bl/ui.py`) | Operators, register/unregister, and the panel's draw code (recorded layout: category, labels, operators) verified headless. **Visual check PENDING**: no screenshot of the panel has been captured. A GUI capture attempt only showed the Item tab; the MeshForge tab did not switch |
-| Extension ZIP (`tools/build_extension.py`) | Installed into an isolated Blender 5.3.1 config; enable/disable/re-enable and operators verified (8 checks) |
-| LOD copies LOD1–3 (`meshforge/bl/lod.py`) | Verified headless: actual triangle counts, originals untouched, rollback |
-| Export validation + GLB export (`meshforge/bl/export.py`) | Verified: blocking errors (negative scale, name collisions), GLB reimported in a separate process and matched against a manifest (triangles, dimensions, world location, materials) |
-| Collision proxies, texture atlasing/downscaling, JSON/HTML reports, benchmarks, FBX/other engines | Not implemented |
-
-Export is glTF/GLB only, checked against Blender's own importer. No engine import has been tested.
-
-Target: Blender 4.2+ extension manifest. Blender 5.3.1 is the intended test version but was not available
-on this machine when the prototype was built.
-
-## What the prototype does
-
-1. **Analyze** scans mesh objects in the current scene (read-only) and images.
-2. Findings use stable IDs (MF001–MF008) with evidence. Nothing is estimated where it cannot be measured.
-3. **Create Optimized Copy** builds `MeshForge_Optimized` from copies of the scanned objects.
-   Exact duplicates (identical vertex order, quantized coordinates, face lists, and material slots) are
-   re-pointed to one shared mesh in the copies. Originals are never edited. Stale plans are refused.
-
-## Reports
-
-Analyze → **Write Report** writes `meshforge_report.json`, `meshforge_report_objects.csv` and
-`meshforge_report.html` to a folder you choose. Reports contain object, mesh, material and image names,
-but no file paths or machine identifiers. HTML escapes all names; CSV neutralizes spreadsheet formulas.
+| Unit tests (`python -m unittest discover -s tests`) | 54 pass |
+| Blender integration suite (`tests/bl/run_bl_tests.py`, headless) | 54 of 54 pass |
+| Undo check (`tests/bl/undo_check.py`, isolated GUI session) | Apply and LOD undo restore the scene, selection, and data exactly; Analyze, GLB export, and report export change nothing |
+| Installed ZIP (`tests/bl/check_installed_zip.py`, isolated config) | Install, enable, operators, disable, re-enable: 8 of 8 pass |
+| GLB round trip (`tests/bl/lod_export_roundtrip.py` build + verify, separate processes) | Object set, triangles, dimensions, world location, and materials match the manifest |
+| Visual check of the N-panel | **Pending.** No screenshot of the MeshForge tab has been captured. Automated clicks did not switch the sidebar tab. The panel's draw code is verified headless |
 
 ## Benchmark (synthetic scenes)
 
 Machine: Windows 11, 16 logical CPUs, 32 GB RAM, Blender 5.3.1 headless, Python 3.13.13.
-Scenes: UV spheres (16×8), half unique meshes, half exact duplicates of 10 shapes, built via the data API.
+Scenes: UV spheres (16x8), half unique meshes, half exact duplicates of 10 shapes, built via the data API.
 Method: median of 3 wall-clock runs (`time.perf_counter`) in `tests/bl/benchmark.py`.
 Peak memory is the whole Blender process working set (includes Blender startup), not scan-only.
 Other Blender sessions were open on this machine during the run.
 
-| Scene | Objects | Unique meshes | Evaluated tris | Scan (s) before → after | Report incl. rescan (s) | Report size (KB) | Peak working set (MB) |
+| Scene | Objects | Unique meshes | Evaluated tris | Scan (s) before -> after | Report incl. rescan (s) | Report size (KB) | Peak working set (MB) |
 |---|---|---|---|---|---|---|---|
-| small | 200 | 110 | 44,800 | 0.08 → 0.03 | 0.04 | 121 | 214 |
-| medium | 2,000 | 1,010 | 448,000 | 1.28 → 0.30 | 0.34 | 1,194 | 293 |
-| large | 5,000 | 2,510 | 1,120,000 | 4.58 → 0.74 | 0.85 | 2,989 | 435 |
+| small | 200 | 110 | 44,800 | 0.08 -> 0.03 | 0.04 | 121 | 214 |
+| medium | 2,000 | 1,010 | 448,000 | 1.28 -> 0.30 | 0.34 | 1,194 | 293 |
+| large | 5,000 | 2,510 | 1,120,000 | 4.58 -> 0.74 | 0.85 | 2,989 | 435 |
 
-Speed-up came from two changes, found with cProfile (`tests/bl/profile_scan.py`):
+The scan speed-up came from two changes, found with cProfile (`tests/bl/profile_scan.py`):
 - `Object.children` is a Python property that scans every object, so calling it per object was quadratic.
   Parent names are now collected in one pass.
 - Mesh data is read once per datablock with bulk `foreach_get`, and the fingerprint hashes integer arrays
-  instead of formatting every vertex as text. Fingerprints changed format, but they are only compared within one run.
+  instead of formatting every vertex as text. Fingerprints are only compared within one run.
 
-Evaluated mesh conversion now runs only for objects with modifiers, particle systems or instancing.
 Not measured: frame rate, GPU memory, engine load time.
 
-## Documentation
+## Install
 
-- [User guide](docs/USER_GUIDE.md): install, quickstart, troubleshooting, FAQ
-- [Architecture](docs/ARCHITECTURE.md)
-- [Contributing](CONTRIBUTING.md), [Code of conduct](CODE_OF_CONDUCT.md), [Changelog](CHANGELOG.md)
-- [License](LICENSE): GPL-3.0-or-later (decision record: [docs/LICENSE_PROPOSAL.md](docs/LICENSE_PROPOSAL.md))
+1. Build the package: `python tools/build_extension.py` (writes `dist/meshforge-0.1.0.zip` and a `.sha256`).
+2. In Blender, open Preferences > Get Extensions, use the menu arrow, choose "Install from Disk", and
+   pick the ZIP. The install menu path is not verified in 5.3.1 and may differ.
+3. Open the 3D Viewport sidebar (N) and select the **MeshForge** tab.
+
+See [docs/USER_GUIDE.md](docs/USER_GUIDE.md) for the full workflow and troubleshooting.
 
 ## Limits
 
+- Export is glTF/GLB only. The GLB is checked by Blender's own importer, not by any game engine.
+- No texture atlasing or downscaling, no collision proxies, no FBX or other engine formats.
 - Duplicates with different vertex order are not detected (conservative; no false merges).
 - Objects with modifiers, animation, shape keys, hierarchy, library links, or already-shared mesh data are skipped.
 - Shared mesh data in the copies means editing one copy in edit mode edits all copies that share it.
-- Budget profiles are example defaults, not engine limits.
 - Triangle counts are not frame-rate measurements.
+- Untested on macOS, Linux, and Blender versions other than 5.3.1.
 
-## Build
+## Documentation
+
+- [User guide](docs/USER_GUIDE.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Contributing](CONTRIBUTING.md), [Code of conduct](CODE_OF_CONDUCT.md), [Changelog](CHANGELOG.md)
+- [Release notes](RELEASE_NOTES.md), [Beta checklist](docs/RELEASE_CHECKLIST.md)
+
+## Tests
 
 ```powershell
 python -m unittest discover -s tests -v
-python tools/build_extension.py
 ```
 
-Outputs `dist/meshforge-<version>.zip` and a `.sha256` file.
+Blender tests need Blender and are run through the launcher (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ## License
 
-Licensed under the GNU General Public License v3.0 or later (`LICENSE`). The manifest declares `SPDX:GPL-3.0-or-later`. Copyright: MeshForge contributors. Dependencies are the Python standard library and `bpy`; none are bundled.
+GNU General Public License v3.0 or later (`LICENSE`). The manifest declares `SPDX:GPL-3.0-or-later`.
+Copyright: MeshForge contributors. Dependencies are the Python standard library and `bpy`; none are bundled.

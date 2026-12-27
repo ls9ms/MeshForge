@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased, local only)
+## 0.1.0 (beta, release candidate, local only)
 
 - Scene analysis: object, mesh, material, image and triangle metrics with budget profiles (example defaults).
 - Findings MF001–MF008 with evidence, severity and suggestion.

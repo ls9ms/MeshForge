@@ -35,6 +35,10 @@ def main() -> int:
             full = os.path.join(dirpath, fn)
             # Blender requires blender_manifest.toml at the ZIP root, so paths are relative to PKG.
             files.append((os.path.relpath(full, PKG).replace(os.sep, "/"), full))
+    license_path = os.path.join(ROOT, "LICENSE")
+    if not os.path.isfile(license_path):
+        raise SystemExit("LICENSE missing at repository root; refusing to build an unlicensed package")
+    files.append(("LICENSE", license_path))
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
         for arc, full in files:
             info = zipfile.ZipInfo(arc, date_time=FIXED_TIME)

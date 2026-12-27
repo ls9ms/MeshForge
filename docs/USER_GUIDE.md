@@ -19,7 +19,7 @@ Tested: Blender 5.3.1 (Windows 11). Blender 4.2+ is the declared minimum but not
    - **Export LODs as GLB**: checks the LOD objects first and writes a `.glb` plus a `.manifest.json`.
    - **Write Report**: JSON, CSV and HTML of the scene, with no file paths.
 
-The optimized-copy and LOD operators are registered with Blender's undo flag. Undo was not tested yet.
+The optimized-copy and LOD operators are registered with Blender's undo flag. Ctrl+Z restores the scene, selection, and data after Apply and Create LODs (verified in Blender 5.3.1 with an isolated GUI check).
 
 ## What is never changed automatically
 

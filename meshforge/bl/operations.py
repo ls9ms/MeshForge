@@ -46,6 +46,7 @@ def apply_link_plan(context, plan: Plan, current_signature: str) -> dict:
                 raise RuntimeError(f"object '{name}' vanished during apply")
             copy = src.copy()
             copy.name = f"{name}_MF"
+            copy.select_set(False)  # keep the user's selection unchanged
             if name in relink_map:
                 canonical = bpy.data.objects.get(relink_map[name])
                 if canonical is None or canonical.type != "MESH":

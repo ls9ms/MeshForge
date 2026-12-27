@@ -62,14 +62,35 @@ def export_checked(context, names: list[str], filepath: str, profile_key: str) -
     objs = [bpy.data.objects[n] for n in names]
     # The glTF exporter reads the view layer's real selection; a temp_override is ignored.
     # Object mode is required for a clean selection state.
-    if context.object is not None and context.object.mode != "OBJECT":
+    active = context.view_layer.objects.active
+    if active is not None and active.mode != "OBJECT":
         bpy.ops.object.mode_set(mode="OBJECT")
-    for o in context.view_layer.objects:
-        o.select_set(False)
-    for o in objs:
-        o.select_set(True)
-    context.view_layer.objects.active = objs[0]
-    res = bpy.ops.export_scene.gltf(filepath=filepath, export_format="GLB", use_selection=True)
+    view_layer = context.view_layer
+    prev_selected = [o for o in view_layer.objects if o.select_get()]
+    prev_active = view_layer.objects.active
+    try:
+        for o in view_layer.objects:
+            o.select_set(False)
+        for o in objs:
+            o.select_set(True)
+        view_layer.objects.active = objs[0]
+        # The exporter reads context.active_object, which is missing when this runs from a
+        # Python-called operator; pass it explicitly. The selection set above is what gets exported.
+        # The exporter also sets the window cursor, so it needs a window when one exists.
+        window = context.window or next(iter(context.window_manager.windows), None)
+        overrides = {"view_layer": view_layer, "active_object": objs[0], "selected_objects": objs}
+        if window is not None:
+            overrides["window"] = window
+        with context.temp_override(**overrides):
+            res = bpy.ops.export_scene.gltf(filepath=filepath, export_format="GLB", use_selection=True)
+    finally:
+        # Export must not change the user's selection or active object.
+        for o in view_layer.objects:
+            o.select_set(False)
+        for o in prev_selected:
+            if o.name in view_layer.objects:
+                o.select_set(True)
+        view_layer.objects.active = prev_active
     if res != {"FINISHED"}:
         raise RuntimeError(f"glTF export returned {res}")
 

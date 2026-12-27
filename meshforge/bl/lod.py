@@ -60,6 +60,7 @@ def create_lods(context, plan: LodPlan, current_signature: str) -> list[dict]:
             for mat in src.data.materials:
                 lod_mesh.materials.append(mat)
             lod_obj = bpy.data.objects.new(item.lod_name, lod_mesh)
+            lod_obj.select_set(False)  # keep the user's selection unchanged
             lod_obj.matrix_world = src.matrix_world.copy()
             coll.objects.link(lod_obj)
             created_objs.append(lod_obj)
