@@ -74,7 +74,7 @@ Not measured: frame rate, GPU memory, engine load time.
 
 ## Install
 
-1. Build the package: `python tools/build_extension.py` (writes `dist/meshforge-0.1.0.zip` and a `.sha256`).
+1. Build the package with Blender's own builder, which also validates it: `python tools/build_release.py <path-to-blender.exe>` (writes `dist/release/meshforge-0.1.0.zip` and a `.sha256`).
 2. In Blender, open Preferences > Get Extensions, use the menu arrow, choose "Install from Disk", and
    pick the ZIP. The install menu path is not verified in 5.3.1 and may differ.
 3. Open the 3D Viewport sidebar (N) and select the **MeshForge** tab.
@@ -105,6 +105,12 @@ python -m unittest discover -s tests -v
 ```
 
 Blender tests need Blender and are run through the launcher (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+
+Release build (uses Blender's own builder and validator; pass the Blender executable):
+
+```powershell
+python tools/build_release.py "<path-to-blender.exe>"
+```
 
 ## License
 

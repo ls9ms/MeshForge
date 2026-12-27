@@ -27,7 +27,7 @@ tests/
   bl/check_installed_zip.py         enable/disable/re-enable an installed ZIP in an isolated config
   bl/benchmark.py, profile_scan.py  synthetic scene timing and profiling
   ui/screenshot_panel.py            GUI capture harness (see README visual status)
-tools/build_extension.py            reproducible ZIP + SHA-256
+tools/build_release.py              official `extension build` + `extension validate`, SHA-256
 ```
 
 ## Principles
