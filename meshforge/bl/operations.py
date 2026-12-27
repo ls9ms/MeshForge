@@ -60,8 +60,8 @@ def apply_link_plan(context, plan: Plan, current_signature: str) -> dict:
             copy = src.copy()  # shares the original mesh until replaced below
             copy.name = f"{name}_MF"
             copy.data = group_meshes[group]
-            copy.select_set(False)  # keep the user's selection unchanged
             out.objects.link(copy)
+            copy.select_set(False)  # after linking: only linked objects have a selection state
             created.append(copy)
 
         before = len({bpy.data.objects[n].data.name for n in source_names})

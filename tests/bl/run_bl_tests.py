@@ -319,6 +319,87 @@ try:
         check("prop" in kinds, "panel shows the budget profile selector")
     run_case(case_panel_contract)
 
+    # --- hierarchy, animation, hidden flag: skipped or flagged, never edited ---
+    def case_hierarchy_animation_hidden():
+        fresh_scene()
+        mat = bpy.data.materials.new("H")
+        parent = make_cube("Parent", (0, 0, 0), material=mat)
+        child = make_cube("Child", (3, 0, 0), material=mat)
+        child.parent = parent
+        anim = make_cube("Animated", (6, 0, 0), material=mat)
+        anim.animation_data_create()
+        twin_a = make_cube("TwinA", (9, 0, 0), material=mat)
+        twin_b = make_cube("TwinB", (12, 0, 0), material=mat)
+        twin_b.hide_viewport = True
+        objs = scan.scan_objects(bpy.context)
+        by = {o.name: o for o in objs}
+        check(by["Child"].eligible is False and "hierarchy" in by["Child"].ineligible_reason,
+              "child in a hierarchy is skipped")
+        check(by["Parent"].eligible is False and "hierarchy" in by["Parent"].ineligible_reason,
+              "parent in a hierarchy is skipped")
+        check(by["Animated"].eligible is False and "animation" in by["Animated"].ineligible_reason,
+              "animated object is skipped")
+        check(by["TwinB"].hidden is True, "hidden object is flagged hidden")
+        plan = build_link_plan(objs)
+        planned = {n for op in plan.operations for n in (op.canonical, *op.relink)}
+        check(not (planned & {"Parent", "Child", "Animated"}), "skipped objects are not in any link group")
+        check(child.parent is parent and parent.location.x == 0, "hierarchy left unchanged by analysis")
+    run_case(case_hierarchy_animation_hidden)
+
+    # --- apply keeps the user's selection and active object ---
+    def case_apply_keeps_selection():
+        fresh_scene()
+        mat = bpy.data.materials.new("S")
+        a = make_cube("Sel_A", (0, 0, 0), material=mat)
+        b = make_cube("Sel_B", (3, 0, 0), material=mat)
+        make_cube("Sel_C", (6, 0, 0), material=mat)
+        for o in bpy.context.view_layer.objects:
+            o.select_set(False)
+        a.select_set(True)
+        b.select_set(True)
+        bpy.context.view_layer.objects.active = b
+        objs = scan.scan_objects(bpy.context)
+        plan = build_link_plan(objs)
+        operations.apply_link_plan(bpy.context, plan, plan_signature(objs))
+        selected = sorted(o.name for o in bpy.context.view_layer.objects if o.select_get())
+        check(selected == ["Sel_A", "Sel_B"], f"selection unchanged after apply (got {selected})")
+        check(bpy.context.view_layer.objects.active.name == "Sel_B", "active object unchanged after apply")
+    run_case(case_apply_keeps_selection)
+
+    # --- large scene: 1500 objects, 10 shapes, scan and plan stay correct ---
+    def case_large_scene():
+        import time
+        fresh_scene()
+        coll = bpy.context.scene.collection
+        verts = [(-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1),
+                 (-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1)]
+        faces = [(0, 1, 2, 3), (4, 7, 6, 5), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]
+        mat = bpy.data.materials.new("Bulk")
+        shapes = []
+        for k in range(10):
+            # Shape k: a cube whose top is pushed up by k * 0.1 (distinct geometry per shape).
+            v = [(x, y, z + (0.1 * k if z > 0 else 0)) for x, y, z in verts]
+            shapes.append(v)
+        for i in range(1500):
+            mesh = bpy.data.meshes.new(f"Bulk_{i:04d}")
+            mesh.from_pydata(shapes[i % 10], [], faces)
+            mesh.update()
+            mesh.materials.append(mat)
+            obj = bpy.data.objects.new(f"Bulk_{i:04d}", mesh)
+            obj.location = (i * 2.5, 0, 0)
+            coll.objects.link(obj)
+        t0 = time.perf_counter()
+        objs = scan.scan_objects(bpy.context)
+        t1 = time.perf_counter()
+        plan = build_link_plan(objs)
+        t2 = time.perf_counter()
+        log(f"LARGE scan={t1 - t0:.2f}s plan={t2 - t1:.2f}s objects={len(objs)} groups={len(plan.operations)}")
+        check(len(objs) == 1500, "all 1500 objects scanned")
+        check(len(plan.operations) == 10, "10 distinct shapes give 10 link groups")
+        check(sum(len(op.relink) for op in plan.operations) == 1490, "1490 duplicates relinked")
+        check(t1 - t0 < 60, "large scan finishes within 60 s")
+    run_case(case_large_scene)
+
     # --- repeated enable/disable cycles, no stale state ---
     def case_repeat_cycles():
         for _ in range(3):
