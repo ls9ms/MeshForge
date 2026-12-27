@@ -143,7 +143,12 @@ try:
         check(bpy.data.objects["Crate_C"].data.name == c_mesh_before, "original Crate_C keeps its mesh")
         check(bpy.data.objects["Crate_A"].data.name == base_src_mesh, "original Crate_A keeps its mesh")
         out_c = bpy.data.objects["Crate_C_MF"]
-        check(out_c.data.name == base_src_mesh, "output copy now uses canonical mesh")
+        out_a = bpy.data.objects["Crate_A_MF"]
+        check(out_c.data is not a.data and out_c.data is not c.data, "output copy never shares an original mesh")
+        check(out_a.data is out_c.data, "duplicate output copies share one new output mesh")
+        check(out_c.data.name.endswith("_MF"), "output mesh is a new _MF datablock")
+        check(a.data.name == base_src_mesh and len(a.data.vertices) == len(out_c.data.vertices),
+              "output mesh matches the source geometry")
         check(tuple(out_c.matrix_world.translation) == tuple(c.matrix_world.translation),
               "output copy keeps world location")
         check(result["unique_meshes_before"] == 2 and result["unique_meshes_after"] == 1,

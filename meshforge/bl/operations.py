@@ -1,7 +1,9 @@
-"""Apply a link plan to a NEW output collection (bpy). UNVERIFIED in Blender.
+"""Apply a link plan to a NEW output collection (bpy).
 
-Originals are never edited. Output copies share mesh datablocks where the plan
-says so. On any failure the created output is removed and the error is raised.
+Originals are never edited and never share mesh data with the output: every output
+mesh is a new datablock. Duplicate output objects share one new mesh per link group
+(so editing one of them in Edit Mode changes all of them, but never an original).
+On any failure the created output and meshes are removed and the error is raised.
 """
 from __future__ import annotations
 
@@ -28,6 +30,8 @@ def apply_link_plan(context, plan: Plan, current_signature: str) -> dict:
 
     out = bpy.data.collections.new(OUTPUT_COLLECTION)
     created: list = []
+    created_meshes: list = []
+    group_meshes: dict[str, object] = {}
     try:
         scene.collection.children.link(out)
         relink_map: dict[str, str] = {}
@@ -44,14 +48,19 @@ def apply_link_plan(context, plan: Plan, current_signature: str) -> dict:
             src = bpy.data.objects.get(name)
             if src is None:
                 raise RuntimeError(f"object '{name}' vanished during apply")
-            copy = src.copy()
+            group = relink_map.get(name, name)
+            source_obj = bpy.data.objects.get(group)
+            if source_obj is None or source_obj.type != "MESH":
+                raise RuntimeError(f"canonical object '{group}' missing or not a mesh")
+            if group not in group_meshes:
+                new_mesh = source_obj.data.copy()  # new datablock; original mesh untouched
+                new_mesh.name = f"{source_obj.data.name}_MF"
+                group_meshes[group] = new_mesh
+                created_meshes.append(new_mesh)
+            copy = src.copy()  # shares the original mesh until replaced below
             copy.name = f"{name}_MF"
+            copy.data = group_meshes[group]
             copy.select_set(False)  # keep the user's selection unchanged
-            if name in relink_map:
-                canonical = bpy.data.objects.get(relink_map[name])
-                if canonical is None or canonical.type != "MESH":
-                    raise RuntimeError(f"canonical object '{relink_map[name]}' missing")
-                copy.data = canonical.data
             out.objects.link(copy)
             created.append(copy)
 
@@ -66,6 +75,9 @@ def apply_link_plan(context, plan: Plan, current_signature: str) -> dict:
     except Exception:
         for obj in created:
             bpy.data.objects.remove(obj, do_unlink=True)
+        for mesh in created_meshes:
+            if mesh.users == 0:
+                bpy.data.meshes.remove(mesh)
         if out.name in bpy.data.collections:
             bpy.data.collections.remove(out)
         raise

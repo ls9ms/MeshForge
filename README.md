@@ -87,7 +87,7 @@ See [docs/USER_GUIDE.md](docs/USER_GUIDE.md) for the full workflow and troublesh
 - No texture atlasing or downscaling, no collision proxies, no FBX or other engine formats.
 - Duplicates with different vertex order are not detected (conservative; no false merges).
 - Objects with modifiers, animation, shape keys, hierarchy, library links, or already-shared mesh data are skipped.
-- Shared mesh data in the copies means editing one copy in edit mode edits all copies that share it.
+- Originals never share mesh data with the optimized copies, so editing a copy in Edit Mode never changes an original. Duplicate copies share one new mesh, so editing one of them edits all of them.
 - Triangle counts are not frame-rate measurements.
 - Untested on macOS, Linux, and Blender versions other than 5.3.1.
 
