@@ -1,6 +1,6 @@
-# MeshForge 1.0.0: release notes (stable candidate, local only)
+# MeshForge 1.0.0: release notes
 
-**Not published.** Versions and checksums below refer to the local build.
+Stable release for **Blender 4.2 LTS and later, tested on Windows x64**. Release ZIP SHA-256: `fae46dcfd5f9c39f0641d41a21ab3b5d70c6843aa64286b9396d8392b447fd36` (`meshforge-1.0.0.zip`).
 
 ## What it does
 
@@ -22,13 +22,14 @@
 
 See [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) for the exact matrix. In short:
 
-- Blender 4.2.23 LTS (official portable, SHA-256 checked): integration 69/69, GUI undo, installed ZIP 8/8, uninstall, GLB round trip, official build and validate.
-- Blender 5.3.1 (Store build): integration 69/69, GUI undo, installed ZIP 8/8, GLB round trip, official build and validate (identical archive to the 4.2 build). N-panel visual check (passed on the 0.1.0 build, same panel layout).
+- **Blender 4.2.23 LTS** (official portable, SHA-256 checked), Windows x64: on the final 1.0.0 ZIP, `extension build` and `extension validate` (exit 0), integration 69/69, installed ZIP check, uninstall, GLB round trip. GUI undo was checked on the earlier 1.0.0 build with identical source. Checked on the final ZIP: headless suite and installed package only.
+- **Blender 4.5.17 LTS and 5.2.5 LTS** (official portable, SHA-256 checked): GitHub Actions on `windows-latest` (run 52172742236) passed every step: build, validate, integration checks, install, installed-package check, uninstall. **These builds do not start on the maintainer's test machine** (exit -1058471934), so that result comes from CI only.
+- **Blender 5.3.1** (Store build): integration 69/69, GUI undo, installed ZIP 8/8, GLB round trip, validate on an earlier 1.0.0 build (before the reproducible-timestamp fix). Not re-run on the final ZIP.
 
 ## Not verified
 
-- **Blender 4.5.17 LTS and 5.2.5 LTS**: both official portable builds exit at startup on the test machine (exit -1058471934, no output). Not patched. Not claimed.
-- **macOS and Linux**: untested. A CI workflow exists but has not been run.
+- **macOS and Linux Blender**: not tested. Pure-Python unit tests ran on Linux (CI). The macOS unit job was canceled by the CI runner before it started, so it did not run.
+- **GUI checks on 4.5 and 5.2**: not run.
 - Blender below 4.2: not supported.
 - Engine imports, performance on other hardware, visual quality beyond triangle counts and dimensions.
 

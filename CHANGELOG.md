@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 (stable candidate, local only; not published)
+## 1.0.0 (stable)
 
 - Fixed: optimized copies never share mesh data with originals (previously could).
 - Fixed: optimized copies and LODs no longer come out selected; user selection unchanged.
@@ -10,7 +10,7 @@
 - Changed: release ZIP built with Blender's official `extension build`, validated with `extension validate`, and includes LICENSE.
 - Changed: clearer messages for "nothing to link" and an existing output collection.
 - Added: integration regression checks (hierarchy, animation, hidden flag, selection, 1500-object scene); isolated runner; benchmark with apply and LOD timings; CI workflow (not run).
-- Verified: see docs/COMPATIBILITY.md. Blender 4.5 LTS and 5.2 LTS did not start on the test machine (not verified).
+- Verified: see docs/COMPATIBILITY.md. Windows CI passed Blender 4.2.23, 4.5.17 and 5.2.5; 4.5 and 5.2 do not start on the maintainer test machine. macOS and Linux Blender: untested.
 
 ## 0.1.0 (beta, public GitHub pre-release)
 
