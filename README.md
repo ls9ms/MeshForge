@@ -43,13 +43,19 @@ Method: median of 3 wall-clock runs (`time.perf_counter`) in `tests/bl/benchmark
 Peak memory is the whole Blender process working set (includes Blender startup), not scan-only.
 Other Blender sessions were open on this machine during the run.
 
-| Scene | Objects | Unique meshes | Evaluated tris | Scan (s) | Report incl. rescan (s) | Report size (KB) | Peak working set (MB) |
+| Scene | Objects | Unique meshes | Evaluated tris | Scan (s) before → after | Report incl. rescan (s) | Report size (KB) | Peak working set (MB) |
 |---|---|---|---|---|---|---|---|
-| small | 200 | 110 | 44,800 | 0.08 | 0.10 | 121 | 214 |
-| medium | 2,000 | 1,010 | 448,000 | 1.28 | 1.15 | 1,194 | 291 |
-| large | 5,000 | 2,510 | 1,120,000 | 4.58 | 5.46 | 2,989 | 429 |
+| small | 200 | 110 | 44,800 | 0.08 → 0.03 | 0.04 | 121 | 214 |
+| medium | 2,000 | 1,010 | 448,000 | 1.28 → 0.30 | 0.34 | 1,194 | 293 |
+| large | 5,000 | 2,510 | 1,120,000 | 4.58 → 0.74 | 0.85 | 2,989 | 435 |
 
-Scan cost is roughly 0.9 ms per object here, dominated by per-object evaluated-mesh conversion.
+Speed-up came from two changes, found with cProfile (`tests/bl/profile_scan.py`):
+- `Object.children` is a Python property that scans every object, so calling it per object was quadratic.
+  Parent names are now collected in one pass.
+- Mesh data is read once per datablock with bulk `foreach_get`, and the fingerprint hashes integer arrays
+  instead of formatting every vertex as text. Fingerprints changed format, but they are only compared within one run.
+
+Evaluated mesh conversion now runs only for objects with modifiers, particle systems or instancing.
 Not measured: frame rate, GPU memory, engine load time.
 
 ## Limits

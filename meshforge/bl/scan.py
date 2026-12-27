@@ -1,7 +1,11 @@
-"""Scene scanning (bpy). UNVERIFIED: not yet executed in Blender.
+"""Scene scanning (bpy). Read-only: never writes bpy data.
 
-Read-only: never writes bpy data. Uses the evaluated depsgraph for evaluated
-triangle counts and frees each temporary evaluated mesh immediately.
+Speed strategy (see README benchmark):
+- Mesh-level data (fingerprint, source triangles, degenerate faces) is computed once per
+  mesh datablock and bulk-read with foreach_get instead of per-element Python access.
+- Evaluated triangles equal source triangles unless the object can change its geometry
+  (modifiers, particle systems, instancing). Only those objects are converted through the
+  depsgraph, and each temporary evaluated mesh is freed immediately.
 """
 from __future__ import annotations
 
@@ -9,13 +13,21 @@ import os
 
 import bpy
 
-from ..core.fingerprint import mesh_fingerprint
+from ..core.fingerprint import mesh_fingerprint_flat
 from ..core.metrics import ImageInfo, ObjectMetrics, triangles_from_face_sizes
 
 DEGENERATE_AREA = 1e-12
 
 
-def _ineligible_reason(obj) -> str:
+def _parent_names() -> set[str]:
+    """Names of every object that is someone's parent. One pass over bpy.data.
+
+    Object.children is a Python property that scans all objects, so calling it per object is O(n^2).
+    """
+    return {o.parent.name for o in bpy.data.objects if o.parent is not None}
+
+
+def _ineligible_reason(obj, parent_names: set[str]) -> str:
     if obj.library is not None or (obj.data is not None and obj.data.library is not None):
         return "linked from a library"
     if obj.override_library is not None:
@@ -24,7 +36,7 @@ def _ineligible_reason(obj) -> str:
         return "has modifiers"
     if obj.animation_data is not None:
         return "has animation data"
-    if obj.parent is not None or obj.children:
+    if obj.parent is not None or obj.name in parent_names:
         return "part of a hierarchy"
     if obj.data.shape_keys is not None:
         return "has shape keys"
@@ -33,58 +45,98 @@ def _ineligible_reason(obj) -> str:
     return ""
 
 
-def scan_objects(depsgraph_owner_context) -> list[ObjectMetrics]:
-    """Scan mesh objects of the context's scene. Fingerprints are cached per mesh datablock."""
-    context = depsgraph_owner_context
-    depsgraph = context.evaluated_depsgraph_get()
-    fp_cache: dict[str, tuple[str | None, int]] = {}
+def _mesh_stats(mesh) -> dict:
+    """Bulk-read mesh data once. Returns fingerprint, source triangles and degenerate faces."""
+    n_verts = len(mesh.vertices)
+    n_polys = len(mesh.polygons)
+    n_loops = len(mesh.loops)
+
+    coords = [0.0] * (3 * n_verts)
+    mesh.vertices.foreach_get("co", coords)
+
+    loop_start = [0] * n_polys
+    loop_total = [0] * n_polys
+    mesh.polygons.foreach_get("loop_start", loop_start)
+    mesh.polygons.foreach_get("loop_total", loop_total)
+    loop_vertex = [0] * n_loops
+    mesh.loops.foreach_get("vertex_index", loop_vertex)
+    corner_indices = [i for s, t in zip(loop_start, loop_total) for i in loop_vertex[s:s + t]]
+
+    areas = [0.0] * n_polys
+    mesh.polygons.foreach_get("area", areas)
+    degenerate = sum(1 for a in areas if a <= DEGENERATE_AREA)
+
+    try:
+        fingerprint = mesh_fingerprint_flat(coords, loop_total, corner_indices)
+    except ValueError:
+        fingerprint = None
+
+    return {
+        "fingerprint": fingerprint,
+        "source_tris": triangles_from_face_sizes(loop_total),
+        "degenerate": degenerate,
+    }
+
+
+def _needs_depsgraph(obj) -> bool:
+    """True when the evaluated mesh can differ from the source mesh."""
+    return bool(obj.modifiers) or bool(obj.particle_systems) or obj.instance_type != "NONE"
+
+
+def scan_objects(context) -> list[ObjectMetrics]:
+    """Scan mesh objects of the context's scene."""
+    depsgraph = None
+    mesh_cache: dict[str, dict] = {}
     results: list[ObjectMetrics] = []
+    parent_names = _parent_names()
 
     for obj in context.scene.objects:
         if obj.type != "MESH" or obj.data is None:
             continue
         mesh = obj.data
-        face_sizes = [p.loop_total for p in mesh.polygons]
+        stats = mesh_cache.get(mesh.name)
+        if stats is None:
+            stats = _mesh_stats(mesh)
+            mesh_cache[mesh.name] = stats
 
-        if mesh.name not in fp_cache:
+        if _needs_depsgraph(obj):
+            if depsgraph is None:
+                depsgraph = context.evaluated_depsgraph_get()
+            eval_obj = obj.evaluated_get(depsgraph)
+            eval_mesh = eval_obj.to_mesh()
             try:
-                fp = mesh_fingerprint(
-                    [tuple(v.co) for v in mesh.vertices],
-                    [tuple(p.vertices) for p in mesh.polygons],
-                )
-            except ValueError:
-                fp = None
-            degen = sum(1 for p in mesh.polygons if p.area <= DEGENERATE_AREA)
-            fp_cache[mesh.name] = (fp, degen)
-        fp, degen = fp_cache[mesh.name]
+                eval_tris = _eval_tris(eval_mesh)
+            finally:
+                eval_obj.to_mesh_clear()
+        else:
+            eval_tris = stats["source_tris"]
 
-        eval_obj = obj.evaluated_get(depsgraph)
-        eval_mesh = eval_obj.to_mesh()
-        try:
-            eval_tris = triangles_from_face_sizes(p.loop_total for p in eval_mesh.polygons)
-        finally:
-            eval_obj.to_mesh_clear()
-
-        reason = _ineligible_reason(obj)
-        if fp is None and not reason:
+        reason = _ineligible_reason(obj, parent_names)
+        if stats["fingerprint"] is None and not reason:
             reason = "non-finite coordinates"
         materials = tuple(s.material.name if s.material else "" for s in obj.material_slots)
 
         results.append(ObjectMetrics(
             name=obj.name,
             mesh_name=mesh.name,
-            source_tris=triangles_from_face_sizes(face_sizes),
+            source_tris=stats["source_tris"],
             evaluated_tris=eval_tris,
             material_slots=len(materials),
             material_key=materials,
-            fingerprint=fp,
-            degenerate_faces=degen,
+            fingerprint=stats["fingerprint"],
+            degenerate_faces=stats["degenerate"],
             hidden=obj.hide_viewport or obj.hide_get() or obj.hide_render,
             eligible=not reason,
             ineligible_reason=reason,
             scale=tuple(obj.scale),
         ))
     return results
+
+
+def _eval_tris(eval_mesh) -> int:
+    counts = [0] * len(eval_mesh.polygons)
+    eval_mesh.polygons.foreach_get("loop_total", counts)
+    return triangles_from_face_sizes(counts)
 
 
 def scan_images() -> list[ImageInfo]:

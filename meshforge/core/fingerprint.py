@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+from array import array
 from collections import Counter
 from collections.abc import Sequence
 
@@ -23,21 +24,41 @@ def structural_key(vertex_count: int, face_sizes: Sequence[int]) -> tuple:
     return (vertex_count, len(face_sizes), tuple(sorted(Counter(face_sizes).items())))
 
 
+def mesh_fingerprint_flat(coords: Sequence[float], loop_counts: Sequence[int],
+                          loop_indices: Sequence[int],
+                          tolerance: float = DEFAULT_TOLERANCE) -> str:
+    """Fast path: flat coordinates (x,y,z per vertex), per-face corner counts, flat corner indices.
+
+    Bulk integer arrays are hashed in one pass, so large meshes avoid per-vertex Python formatting.
+    """
+    if tolerance <= 0:
+        raise ValueError("tolerance must be positive")
+    if len(coords) % 3:
+        raise ValueError("coords must be a flat list of x,y,z triples")
+    if not all(map(math.isfinite, coords)):
+        raise ValueError("non-finite vertex coordinate")
+    scale = 1.0 / tolerance
+    try:
+        quantized = array("q", [round(c * scale) for c in coords])
+    except OverflowError:
+        raise ValueError("coordinate too large for tolerance") from None
+    h = hashlib.sha256()
+    h.update(f"v{len(coords) // 3}f{len(loop_counts)}|".encode())
+    h.update(quantized.tobytes())
+    h.update(b"|")
+    h.update(array("q", loop_counts).tobytes())
+    h.update(array("q", loop_indices).tobytes())
+    return h.hexdigest()
+
+
 def mesh_fingerprint(vertices: Sequence[Sequence[float]],
                      faces: Sequence[Sequence[int]],
                      tolerance: float = DEFAULT_TOLERANCE) -> str:
     """Deterministic SHA-256 over quantized coordinates and face indices."""
-    if tolerance <= 0:
-        raise ValueError("tolerance must be positive")
-    scale = 1.0 / tolerance
-    h = hashlib.sha256()
-    h.update(f"v{len(vertices)}f{len(faces)}|".encode())
-    for co in vertices:
-        x, y, z = co[0], co[1], co[2]
-        if not (math.isfinite(x) and math.isfinite(y) and math.isfinite(z)):
-            raise ValueError("non-finite vertex coordinate")
-        h.update(f"{round(x * scale)},{round(y * scale)},{round(z * scale)};".encode())
-    h.update(b"|")
-    for face in faces:
-        h.update((",".join(str(i) for i in face) + ";").encode())
-    return h.hexdigest()
+    coords = [c for v in vertices for c in v[:3]]
+    return mesh_fingerprint_flat(
+        coords,
+        [len(f) for f in faces],
+        [i for f in faces for i in f],
+        tolerance,
+    )
