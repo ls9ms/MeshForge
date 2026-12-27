@@ -22,16 +22,18 @@ Status: published as a public GitHub pre-release. Items marked **owner** were de
 ## 1.0.0 (stable candidate, local only; nothing published)
 
 - [x] Version 1.0.0 in manifest and report generator; changelog entry.
-- [x] Official package built with `tools/build_release.py` under Blender 4.2.23 and 5.3.1: identical archive, SHA-256 `372e019e069e699efddb28e8df763ca4f81469e7a89fe922e154ec2375953d5c`.
-- [x] `extension validate` exit 0 on the 1.0.0 ZIP (4.2.23 and 5.3.1).
+- [x] Official package built with `tools/build_release.py` (4.2.23): three identical builds after the fixed-mtime change; current local SHA-256 `fae46dcfd5f9c39f0641d41a21ab3b5d70c6843aa64286b9396d8392b447fd36`. Earlier 5.3.1 checks were on the pre-pin build `372e019e…`; re-run 5.3.1 on the final ZIP before publishing (not done).
+- [x] `extension validate` exit 0 on the 1.0.0 ZIP (4.2.23 locally; 4.2.23, 4.5.17 and 5.2.5 in CI run 52172742236).
+- [ ] CI-built ZIP and `.sha256` from artifact `meshforge-checks-*`: not yet read (artifact download needs GitHub auth). Confirm its hash before publishing.
 - [x] LICENSE included at the ZIP root; no `__pycache__` or `.pyc` entries.
 - [x] Integration 69/69 on 4.2.23 and 5.3.1.
 - [x] GUI undo check passes on 4.2.23 and 5.3.1 (isolated).
 - [x] Installed ZIP: 8/8 on 4.2.23 and 5.3.1; uninstall verified on 4.2.23.
 - [x] GLB round trip on 4.2.23 and 5.3.1.
 - [x] Compatibility matrix written (docs/COMPATIBILITY.md) with verified and untested rows.
-- [ ] Blender 4.5.17 LTS and 5.2.5 LTS: **not verified.** Both exit at startup on the test machine (exit -1058471934, no output). Not patched. Needs an alternative environment or CI runner. See gate below.
-- [ ] macOS and Linux: untested. CI workflow written, not run.
+- [x] Blender 4.5.17 LTS and 5.2.5 LTS: all CI steps passed on GitHub (run 52172742236). **Still not verified on the test machine:** both exit at startup there (exit -1058471934). Not patched.
+- [ ] macOS unit tests: canceled in CI (runner capacity), never ran. Linux and Windows unit tests passed.
+- [ ] Linux: unit tests passed in CI; no Blender checks on Linux.
 - [x] Fixtures are generated in code; no proprietary or external assets; tracked binary is only the cropped panel screenshot.
 - [x] Accessibility review of the panel: every operator has a tooltip; findings carry severity as text.
 - [ ] Owner: approve publishing the stable release (none done).
@@ -42,10 +44,12 @@ Status: published as a public GitHub pre-release. Items marked **owner** were de
 
 `.github/workflows/ci.yml`: one row per exact official build, each with its own mirror.blender.org URL and SHA-256 from the official checksum file: 4.2.23, 4.5.17, 5.2.5 (Windows x64 ZIP). Per row: verified download (before extraction), `blender --version` must report the exact version (startup failure, timeout and version mismatch are logged distinctly; `tools/verify_blender_build.py`), official `extension build` and `validate`, headless checks, install, installed-package check, uninstall. Logs and the package are archived; Blender binaries are not. Local evidence: the 4.2.23 row ran end to end; 4.5.17 and 5.2.5 fail at version check with exit 0xC0E90002 on this machine, as before. Whether GitHub runners start those builds is unknown until CI runs.
 
-### Gate for owner approval (narrow)
+### Gate status (after CI run 52172742236, commit a7665322)
 
-Nothing below has been done. Each item needs an explicit yes.
+Done: CI on GitHub for the three Blender rows (all steps passed) and Linux/Windows unit tests.
 
-1. **Run CI on GitHub**: push `release/v1.0` and run the `ci` workflow (unit tests on three OSes; Blender rows 4.2.23, 4.5.17, 5.2.5 on Windows). Needs your approval to push; nothing else is requested (no secrets, no repository settings).
-2. **Read the 4.5.17 and 5.2.5 results on GitHub runners.** Those runners may have a different CPU. Results are CI evidence only, not local verification.
-3. **Publish** the 1.0.0 ZIP as a GitHub release (not a pre-release). Requires the SHA-256 above to match the published asset.
+Still open. Each item needs an explicit owner yes.
+
+1. **macOS unit tests (optional before stable):** the two macOS jobs were canceled (runner capacity) and have never run. They cover pure Python only, not Blender. Rerunning needs a new workflow run (a push or a manual dispatch); a rerun is not required for the Windows Blender result but is needed to claim macOS unit tests pass.
+2. **Read the CI-built ZIP and `.sha256`** from artifact `meshforge-checks-4.2.23` (or the others). Needs a GitHub-authenticated download; confirm the SHA-256 matches the candidate before publishing.
+3. **Publish** the 1.0.0 ZIP as a GitHub release (not a pre-release). Requires the SHA-256 of the exact published asset to match the verified ZIP.

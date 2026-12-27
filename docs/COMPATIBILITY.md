@@ -9,14 +9,31 @@ Machine: Windows 11 Pro 10.0.26300, AMD Ryzen 7 5800X (Zen 3), 32 GB RAM.
 |---|---|---|---|
 | 4.2.23 LTS (Windows x64 portable) | mirror.blender.org, SHA-256 verified | **Verified** | integration 69/69; GUI undo (isolated); installed-ZIP 8/8; uninstall; GLB round trip; official `extension build` and `extension validate` (exit 0) |
 | 5.3.1 (Windows Store build) | Microsoft Store | **Verified** | integration 69/69; GUI undo (isolated); installed-ZIP 8/8; GLB round trip; official `extension build` (same SHA-256 as 4.2 build) and `validate` (exit 0); N-panel visual check (see evidence) |
-| 4.5.17 LTS (Windows x64 portable) | blender.org, SHA-256 verified | **Not verified** | Does not start on the test machine: exit -1058471934 (0xC0E90002) on `--version`, no output. Reproduced by a second operator. Not patched. |
-| 5.2.5 LTS (Windows x64 portable) | blender.org, SHA-256 verified | **Not verified** | Same exit code and behaviour as 4.5.17 on the test machine. Not patched. |
+| 4.5.17 LTS (Windows x64 portable) | blender.org, SHA-256 verified | **Verified on GitHub CI only** | CI run 52172742236 (commit a7665322, `windows-latest`): every step passed (download and hash check, version check, official `extension build` and `validate`, headless checks, install, installed-package check, uninstall, archive). **On the test machine it does not start:** exit -1058471934 (0xC0E90002) on `--version`, no output. Not patched. |
+| 5.2.5 LTS (Windows x64 portable) | blender.org, SHA-256 verified | **Verified on GitHub CI only** | CI run 52172742236: same steps, all passed. **On the test machine it does not start:** same exit code as 4.5.17. Not patched. |
 | Any Blender below 4.2 | - | Not supported | Manifest declares `blender_version_min = "4.2.0"`. |
-| Blender 4.2 on macOS or Linux | - | **Untested** | CI unit job covers pure Python on Linux/macOS; Blender checks are Windows only. Not run. |
-| Blender 4.5 / 5.2 on any other machine | - | **Untested** | Not run anywhere. |
+| Blender 4.2 / 4.5 / 5.2 on macOS or Linux | - | **Untested** | Pure-Python unit tests run on Linux and Windows in CI; macOS job was canceled (runner capacity), so it has not run. Blender checks are Windows only. |
+| Blender 4.5 / 5.2 interactive GUI (undo, panel) | - | **Not verified** | CI runs headless checks only. GUI undo and panel checks were done on 4.2.23 and 5.3.1 only. |
 
-Platforms: Windows 11 x64 only. macOS and Linux are untested, and the CI workflow that would test them
-(`.github/workflows/ci.yml`) has not been run on GitHub.
+Platforms: Windows 11 x64 is the only platform with Blender checks. macOS and Linux unit tests are not
+verified for this release (Linux passed on CI; macOS was canceled).
+
+### CI run 52172742236 (commit a7665322, GitHub Actions, read-only review)
+
+| Job | Result |
+|---|---|
+| Blender 4.2.23 (Windows) | success, all steps |
+| Blender 4.5.17 (Windows) | success, all steps |
+| Blender 5.2.5 (Windows) | success, all steps |
+| Unit tests, ubuntu-latest, Python 3.11 and 3.12 | success |
+| Unit tests, windows-latest, Python 3.11 and 3.12 | success |
+| Unit tests, macos-latest, Python 3.11 and 3.12 | **canceled** before any step (runner capacity) |
+
+The run conclusion is `failure` only because the two macOS jobs were canceled. Artifacts uploaded (not expired):
+`meshforge-checks-4.2.23` (240,309 bytes), `meshforge-checks-4.5.17` (240,162 bytes), `meshforge-checks-5.2.5` (240,407 bytes).
+Contents and package checksums from CI were **not inspected here**: GitHub requires authentication to download
+artifacts, and none was available to this session. The local 1.0.0 build is `fae46dcf…` (see checklist); the CI-built
+ZIP hash must be read from the artifact before publishing.
 
 ## Measured performance (Blender 4.2.23, same machine)
 
