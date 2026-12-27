@@ -63,7 +63,7 @@ Not measured: frame rate, GPU memory, engine load time.
 - [User guide](docs/USER_GUIDE.md): install, quickstart, troubleshooting, FAQ
 - [Architecture](docs/ARCHITECTURE.md)
 - [Contributing](CONTRIBUTING.md), [Code of conduct](CODE_OF_CONDUCT.md), [Changelog](CHANGELOG.md)
-- [License proposal](docs/LICENSE_PROPOSAL.md): proposal only; no LICENSE file is applied yet
+- [License](LICENSE): GPL-3.0-or-later (decision record: [docs/LICENSE_PROPOSAL.md](docs/LICENSE_PROPOSAL.md))
 
 ## Limits
 
@@ -84,4 +84,4 @@ Outputs `dist/meshforge-<version>.zip` and a `.sha256` file.
 
 ## License
 
-Manifest declares `SPDX:GPL-3.0-or-later` as a proposal. A LICENSE file has not been added yet and needs your approval.
+Licensed under the GNU General Public License v3.0 or later (`LICENSE`). The manifest declares `SPDX:GPL-3.0-or-later`. Copyright: MeshForge contributors. Dependencies are the Python standard library and `bpy`; none are bundled.

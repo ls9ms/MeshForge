@@ -35,4 +35,4 @@ Check the last line of the log: `END_OK` or `FAILED`. The Blender launcher print
 - Include the test output you ran. Do not mark a check passed unless it was run.
 - Commit messages: imperative subject, body with the verification summary.
 
-By contributing you agree your change is licensed the same way as the project (see `docs/LICENSE_PROPOSAL.md`; the final license is not yet applied).
+By contributing you agree your change is licensed the same way as the project (GPL-3.0-or-later, see `LICENSE`).

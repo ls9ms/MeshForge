@@ -1,6 +1,8 @@
-# License proposal (for owner review, not yet applied)
+# License decision record
 
-Status: **proposal only**. No `LICENSE` file has been added. Nothing is published.
+Status: **approved by the owner and applied** as GPL-3.0-or-later. `LICENSE` holds the official GPL-3.0 text, copied from a local copy of the license file. Copyright holder: "MeshForge contributors". Nothing is published.
+
+The sections below are the original proposal, kept for the record.
 
 ## Recommendation: GPL-3.0-or-later
 
