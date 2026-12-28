@@ -65,7 +65,7 @@ Exact matrix and measured performance: [docs/COMPATIBILITY.md](docs/COMPATIBILIT
 - No texture atlasing or downscaling, no collision proxies, no FBX or other engine formats.
 - Objects with modifiers, animation, shape keys, hierarchy, library links, or already-shared mesh data are skipped with a reason.
 - Duplicate copies share one new mesh, so editing one of them edits all of them. Originals never share mesh data with the copies.
-- LOD creation slows down faster than linearly with scene size: about 14 s at 5,000 objects and 111 s at 10,000 on the test machine. Scan and Apply stay in seconds.
+- LOD creation still takes longer on large scenes. A 4.2.23 test of 6,000 LOD items improved from 76.8 s to 6.6 s after the v1.0 fixes (see [release notes](RELEASE_NOTES.md)); the earlier 5,000- and 10,000-object benchmark predates that fix.
 - Triangle counts are not frame-rate measurements.
 
 ## Feedback and contributing
