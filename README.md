@@ -32,16 +32,16 @@ Budget profiles (mobile, desktop, hero) are example defaults, not engine limits.
 
 ## Demo (synthetic scene, measured)
 
-Scene: 200 UV spheres built in code (10 shapes; half have their own mesh, half reuse a shape mesh). No external assets.
-Measured headless on Blender 4.2.23 with `dist/launch-kit/demo/measure_demo.py` (log kept locally):
+Reproduce with one headless run (no GUI, no assets): see [docs/demo/README.md](docs/demo/README.md).
+Measured log: [docs/demo/measured_run_log.txt](docs/demo/measured_run_log.txt). Script: [docs/demo/measure_demo.py](docs/demo/measure_demo.py).
 
-| Step | Before | After |
-|---|---|---|
-| Scene objects / triangles | 200 / 44,800 | 200 / 44,800 (originals unchanged) |
-| Optimized copies | 0 | 100 objects in `MeshForge_Optimized`, sharing 5 mesh datablocks |
-| LODs | 0 | 300 objects in `MeshForge_LODs` (LOD1 11,200 + LOD2 5,600 + LOD3 2,200 triangles) from 100 eligible sources; 100 shared-mesh sources skipped with a reason |
+| Step | Result |
+|---|---|
+| Before | 200 objects, **105 mesh datablocks**, 44,800 triangles |
+| Optimized copies | **100 eligible** objects in 5 groups of 20; **100 copies** share **5 mesh datablocks** (95 relinked); originals unchanged |
+| LODs | **300 LOD objects** (19,000 triangles total); 100 shared-mesh sources skipped with a reason |
 
-Video or GIF demo: see the launch kit (not yet recorded).
+These are geometry counts only. They are not frame-rate, GPU, or game-engine measurements.
 
 ## Verification (1.0.0)
 

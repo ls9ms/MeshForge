@@ -1,0 +1,5 @@
+BEFORE {"evaluated_tris_summary": 44800, "mesh_datablocks_used_by_objects": 105, "scene_objects": 200, "triangles_total": 44800, "unique_meshes_summary": 105}
+PLAN {"eligible_objects": 100, "group_sizes": [20, 20, 20, 20, 20]}
+APPLY {"created": 100, "originals_triangles_after": 44800, "output_mesh_datablocks": 5, "output_objects": 100, "output_triangles_summed_per_object": 22400, "relinked": 95}
+LOD {"lod_objects": 300, "lod_results": 300, "lod_triangles_by_level": {"LOD1": 11200, "LOD2": 5600, "LOD3": 2200}, "lod_triangles_total": 19000, "skipped_sources": 100}
+END_OK
