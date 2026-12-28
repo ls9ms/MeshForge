@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- Packaging only: manifest declares file access for GLB export and report writing ([permissions] files). No runtime behavior change.
+
 ## 1.0.0 (stable)
 
 - Fixed: optimized copies never share mesh data with originals (previously could).

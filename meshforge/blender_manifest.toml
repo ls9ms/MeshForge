@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "meshforge"
-version = "1.0.0"
+version = "1.0.1"
 name = "MeshForge"
 tagline = "Inspect scenes against budgets; create optimized copies"
 maintainer = "MeshForge contributors"
@@ -11,3 +11,6 @@ license = [
   "SPDX:GPL-3.0-or-later",
 ]
 tags = ["Mesh", "Object"]
+
+[permissions]
+files = "Export GLB and write reports to user-selected folders"
