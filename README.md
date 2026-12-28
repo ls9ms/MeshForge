@@ -43,6 +43,10 @@ Measured log: [docs/demo/measured_run_log.txt](docs/demo/measured_run_log.txt). 
 
 These are geometry counts only. They are not frame-rate, GPU, or game-engine measurements.
 
+![MeshForge N-panel after Analyze Scene (0.1.0 build, 15-object fixture, cropped to the panel)](docs/evidence/meshforge_panel_visual_check.png)
+
+The screenshot is from the 0.1.0 build in an isolated Blender 5.3.1 window, cropped to the panel. It is not a 1.0.0 capture.
+
 ## Verification (1.0.0)
 
 | Check | Result |

@@ -1,26 +1,50 @@
 """Synthetic demo measurement: 200 objects, before/after Create Optimized Copy and Create LODs.
 
-Run from the repository root with an official Blender 4.2 LTS (or later) binary, headless:
+Run from the repository root with an official Blender 4.2 LTS (or later) binary, headless.
+Write the log outside the repository so the tracked baseline is not overwritten:
 
-    blender -b --factory-startup --python docs/demo/measure_demo.py -- <log-file>
+    blender -b --factory-startup --python-exit-code 1 --python docs/demo/measure_demo.py -- <log-file-outside-repo>
 
-The scene is built in code (UV spheres, no external assets). The script writes one line per
-measurement to <log-file> and prints the same lines. Exit code 0 only if every step completed.
-Geometry counts only: no frame rate, GPU, or engine measurement.
+Without a log path the script writes to the system temp folder. The scene is built in code (UV
+spheres, no external assets). Every metric is asserted against the expected values below; any
+mismatch, exception, or failure to write the log exits with code 1. Geometry counts only: no frame
+rate, GPU, or engine measurement.
 """
 import json
 import os
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 COUNT = 200
 SHAPES = 10
 
+# Expected values (from docs/demo/measured_run_log.txt). Every metric is asserted.
+EXPECTED = {
+    "scene_objects": 200,
+    "mesh_datablocks_used_by_objects": 105,
+    "triangles_total": 44800,
+    "evaluated_tris_summary": 44800,
+    "unique_meshes_summary": 105,
+    "eligible_objects": 100,
+    "group_sizes": [20, 20, 20, 20, 20],
+    "created": 100,
+    "relinked": 95,
+    "output_objects": 100,
+    "output_mesh_datablocks": 5,
+    "output_triangles_summed_per_object": 22400,
+    "originals_triangles_after": 44800,
+    "lod_objects": 300,
+    "lod_results": 300,
+    "lod_triangles_by_level": {"LOD1": 11200, "LOD2": 5600, "LOD3": 2200},
+    "lod_triangles_total": 19000,
+    "skipped_sources": 100,
+}
+
 _argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-LOG = _argv[0] if _argv else os.path.join(HERE, "measured_run_log.txt")
+LOG = _argv[0] if _argv else os.path.join(tempfile.gettempdir(), "meshforge_demo_log.txt")
 _lines = []
-_status = {"ok": False}
 
 
 def emit(line):
@@ -29,9 +53,13 @@ def emit(line):
 
 
 def finish(code):
-    """Write the log and exit with the given code. Nonzero means the demo did not complete."""
-    with open(LOG, "w", encoding="utf-8", newline="\n") as f:
-        f.write("\n".join(_lines) + "\n")
+    """Write the log and exit. A log that cannot be written is a failure (exit 1)."""
+    try:
+        with open(LOG, "w", encoding="utf-8", newline="\n") as f:
+            f.write("\n".join(_lines) + "\n")
+    except OSError as exc:
+        print(f"FAILED could not write log: {type(exc).__name__}", file=sys.stderr, flush=True)
+        code = 1
     sys.stdout.flush()
     os._exit(code)
 
@@ -125,18 +153,21 @@ def main():
     }
     emit("LOD " + json.dumps(lod_stats, sort_keys=True))
 
-    expect = {
-        "before_objects": (before["scene_objects"], 200),
-        "before_mesh_datablocks": (before["mesh_datablocks_used_by_objects"], 105),
-        "apply_output_objects": (apply_stats["output_objects"], 100),
-        "apply_output_mesh_datablocks": (apply_stats["output_mesh_datablocks"], 5),
-        "lod_objects": (lod_stats["lod_objects"], 300),
-    }
-    bad = {k: v for k, v in expect.items() if v[0] != v[1]}
+    observed = {}
+    observed.update(before)
+    observed["eligible_objects"] = eligible
+    observed["group_sizes"] = groups
+    observed.update(apply_stats)
+    observed.update(lod_stats)
+    # Every expected key must be present and equal; a missing metric is a failure.
+    bad = {}
+    for key, want in EXPECTED.items():
+        got = observed.get(key, "<missing>")
+        if got != want:
+            bad[key] = {"expected": want, "got": got}
     if bad:
-        raise RuntimeError("count mismatch: " + json.dumps(bad))
+        raise RuntimeError("metric mismatch: " + json.dumps(bad, sort_keys=True))
     emit("END_OK")
-    _status["ok"] = True
 
 
 if __name__ == "__main__":

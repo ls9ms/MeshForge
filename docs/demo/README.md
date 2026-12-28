@@ -9,13 +9,15 @@ Reproduce the numbers in the main README with one headless Blender run. Geometry
 
 ## Run
 
-From the repository root:
+From the repository root, with the log written outside the repository (so the tracked log is not overwritten):
 
 ```powershell
-blender -b --factory-startup --python docs/demo/measure_demo.py -- docs/demo/measured_run_log.txt
+blender -b --factory-startup --python-exit-code 1 --python docs/demo/measure_demo.py -- "$env:TEMP\meshforge_demo_log.txt"
 ```
 
-Use the path to your Blender executable in place of `blender`. The script writes one line per step to the log file and exits with code 0 only if every expected count matched. Any failure prints `FAILED` and exits with code 1.
+Replace `blender` with the path to your Blender executable. The script writes one line per step to the log and exits with code 0 only if every expected metric matched: all 18 expected values in the script, including exact triangle counts, the relink count, the originals' triangle count, and the LOD breakdown per level. Any mismatch, exception, or failure to write the log prints `FAILED` and exits with code 1.
+
+To compare with the tracked log, run `fc.exe` on the two files (the printed lines must match, ignoring line endings).
 
 ## What the scene is
 
