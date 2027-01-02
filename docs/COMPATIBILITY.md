@@ -1,5 +1,7 @@
 # Compatibility matrix (MeshForge 1.0.0 candidate)
 
+This page records the 1.0.0 checks. For 1.0.2, see the [release notes](../RELEASE_NOTES.md).
+
 Honest status. "Verified" means the listed checks were run on that exact Blender build on this
 machine and passed. Anything not listed as verified is **untested**, and no support is claimed for it.
 

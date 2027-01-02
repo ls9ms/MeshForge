@@ -1,4 +1,4 @@
-# CI for MeshForge. Written and checked locally; NOT yet run on GitHub (no push has been made).
+# CI for MeshForge: unit tests on three systems, Blender checks on Windows.
 name: ci
 
 on:

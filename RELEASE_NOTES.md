@@ -1,3 +1,25 @@
+# MeshForge 1.0.2: release notes
+
+Bug-fix release for **Blender 4.2 LTS and later, tested on Windows x64**. Release ZIP SHA-256: `5ef42384c0983e8a863a0cc0d2219236c35b7578bef516ccef22da968eb95f72` (`meshforge-1.0.2.zip`).
+
+## Fixed in 1.0.2
+
+- LOD copies keep per-face material assignments and object-linked slot materials. Before, every face was reset to the first material slot.
+- Optimized Copy no longer links meshes that have the same geometry but different face materials or UVs. Before, copies could get the wrong materials or UVs. Original objects were never changed.
+
+If you made LODs or optimized copies of multi-material objects with an earlier version, delete those copies and create them again.
+
+## Verified for 1.0.2
+
+- **Blender 4.2.23, 4.5.17 and 5.2.5**, Windows x64, in [CI run 53287708489](https://github.com/ls9ms/MeshForge/actions/runs/53287708489): `extension build` and `extension validate`, integration 69/69, GLB round trip, LOD material and fingerprint regressions, install, installed-package check, uninstall. All three builds produced the same ZIP hash as the published file.
+- **Blender 4.2.23** also passed the same checks locally on the exact published ZIP.
+- **Unit tests**: Windows and Ubuntu, Python 3.11 and 3.12.
+- **Not run for 1.0.2**: macOS (the CI jobs never got a runner), Blender on Linux, Blender 5.3.1, and the GUI undo check.
+
+1.0.1 was a packaging-only release; see the [changelog](CHANGELOG.md).
+
+---
+
 # MeshForge 1.0.0: release notes
 
 Stable release for **Blender 4.2 LTS and later, tested on Windows x64**. Release ZIP SHA-256: `fae46dcfd5f9c39f0641d41a21ab3b5d70c6843aa64286b9396d8392b447fd36` (`meshforge-1.0.0.zip`).

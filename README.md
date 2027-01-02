@@ -46,6 +46,15 @@ These are geometry counts only. They are not frame-rate, GPU, or game-engine mea
 
 The screenshot is from the 0.1.0 build in an isolated Blender 5.3.1 window, cropped to the panel. It is not a 1.0.0 capture.
 
+## Verification (1.0.2)
+
+| Check | Result |
+|---|---|
+| Blender 4.2.23, 4.5.17 and 5.2.5, Windows x64 ([CI run 53287708489](https://github.com/ls9ms/MeshForge/actions/runs/53287708489)) | Build, `extension validate`, integration suite (69/69), GLB round trip, LOD material and fingerprint regressions, install, installed-package check, uninstall all pass |
+| Unit tests (`python -m unittest discover -s tests`) | Pass on Ubuntu and Windows in CI, Python 3.11 and 3.12 |
+| macOS and Linux Blender | **Not tested.** The macOS unit-test jobs were canceled before they ran because no CI runner was available |
+| Blender 5.3.1, GUI undo check | Not re-run for 1.0.2; see the 1.0.0 results below |
+
 ## Verification (1.0.0)
 
 | Check | Result |
