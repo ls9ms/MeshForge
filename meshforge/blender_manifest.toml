@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "meshforge"
-version = "1.0.1"
+version = "1.0.2"
 name = "MeshForge"
 tagline = "Inspect scenes against budgets; create optimized copies"
 maintainer = "MeshForge contributors"

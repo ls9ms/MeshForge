@@ -66,13 +66,22 @@ def create_lods(context, plan: LodPlan, current_signature: str) -> list[dict]:
         for item, src, lod_mesh in lod_meshes:
                 lod_mesh.name = item.lod_name
                 created_meshes.append(lod_mesh)
-                # new_from_object already carries materials; reset to the source list exactly.
-                lod_mesh.materials.clear()
-                for mat in src.data.materials:
-                    lod_mesh.materials.append(mat)
+                # new_from_object already carries the mesh-level slot list. Do NOT clear it:
+                # clearing can reset per-face material_index to slot 0 (fixed in 1.0.2).
+                if len(lod_mesh.materials) != len(src.data.materials):
+                    raise RuntimeError(f"LOD material slots differ from source: {item.source}")
+                n_slots = len(lod_mesh.materials)
+                for poly in lod_mesh.polygons:
+                    if poly.material_index >= n_slots:
+                        poly.material_index = 0
                 lod_obj = bpy.data.objects.new(item.lod_name, lod_mesh)
                 lod_obj.matrix_world = src.matrix_world.copy()
                 coll.objects.link(lod_obj)
+                # Object-linked slots keep their object-level material and link type.
+                for lod_slot, src_slot in zip(lod_obj.material_slots, src.material_slots):
+                    lod_slot.link = src_slot.link
+                    if src_slot.link == "OBJECT":
+                        lod_slot.material = src_slot.material
                 lod_obj.select_set(False)  # after linking: only linked objects have a selection state
                 created_objs.append(lod_obj)
 

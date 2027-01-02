@@ -66,8 +66,19 @@ def _mesh_stats(mesh) -> dict:
     mesh.polygons.foreach_get("area", areas)
     degenerate = sum(1 for a in areas if a <= DEGENERATE_AREA)
 
+    # Face material assignment and UVs are part of the fingerprint: meshes that differ only
+    # there must not be linked, or the canonical object's materials/UVs would spread to the others.
+    material_index = [0] * n_polys
+    mesh.polygons.foreach_get("material_index", material_index)
+    uv_layers = []
+    for layer in mesh.uv_layers:
+        uv = [0.0] * (2 * n_loops)
+        layer.data.foreach_get("uv", uv)  # loop order == corner order (loops are contiguous per face)
+        uv_layers.append(uv)
+
     try:
-        fingerprint = mesh_fingerprint_flat(coords, loop_total, corner_indices)
+        fingerprint = mesh_fingerprint_flat(coords, loop_total, corner_indices,
+                                            material_indices=material_index, uv_layers=uv_layers)
     except ValueError:
         fingerprint = None
 

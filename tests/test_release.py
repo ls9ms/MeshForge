@@ -15,7 +15,7 @@ class ReleaseConsistency(unittest.TestCase):
     def test_manifest_version_matches_changelog_and_readme(self):
         manifest_version = re.search(r'^version = "([^"]+)"', read("meshforge", "blender_manifest.toml"), re.M).group(1)
         changelog = read("CHANGELOG.md")
-        self.assertIn(f"## {manifest_version} ", changelog)
+        self.assertRegex(changelog, rf"(?m)^## {re.escape(manifest_version)}\s*$", msg="changelog heading")
         self.assertIn(manifest_version, read("README.md"))
 
     def test_manifest_license_matches_license_file(self):

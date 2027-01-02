@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.2
+
+Release: public GitHub release v1.0.2, built with Blender's `extension build` and validated.
+
+- Fixed: LOD copies keep per-face material assignments and object-linked slot materials (previously reset to slot 0).
+- Fixed: Optimized Copy no longer links meshes that differ only in face material assignment or UV coordinates.
+- Added: regression tests for LOD material preservation (Blender headless) and material/UV fingerprints (pure Python).
+- Added: benchmark script comparing independent copies, native instancing, applied optimized copies and LODs.
+
 ## 1.0.1
 
 - Packaging only: manifest declares file access for GLB export and report writing ([permissions] files). No runtime behavior change.

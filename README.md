@@ -4,13 +4,12 @@ MeshForge is a Blender extension for inspecting a scene against a triangle budge
 optimized copies. Every mutating action is an explicit button press, leaves the originals untouched,
 and is registered with Blender's undo system.
 
-**Status: 1.0.0 stable, public release.** Download: [meshforge-1.0.0.zip](https://github.com/ls9ms/MeshForge/releases/download/v1.0.0/meshforge-1.0.0.zip)
-(SHA-256 `fae46dcfd5f9c39f0641d41a21ab3b5d70c6843aa64286b9396d8392b447fd36`).
-Release page: https://github.com/ls9ms/MeshForge/releases/tag/v1.0.0. Earlier beta: [v0.1.0-beta](https://github.com/ls9ms/MeshForge/releases/tag/v0.1.0-beta).
+**Status: 1.0.2.** Download: [meshforge-1.0.2.zip](https://github.com/ls9ms/MeshForge/releases/download/v1.0.2/meshforge-1.0.2.zip) (SHA-256 in the release's `meshforge-1.0.2.zip.sha256`).
+Release page: https://github.com/ls9ms/MeshForge/releases/tag/v1.0.2. Previous: [v1.0.1](https://github.com/ls9ms/MeshForge/releases/tag/v1.0.1), [v1.0.0](https://github.com/ls9ms/MeshForge/releases/tag/v1.0.0). Earlier beta: [v0.1.0-beta](https://github.com/ls9ms/MeshForge/releases/tag/v0.1.0-beta).
 
 ## Install
 
-1. Download `meshforge-1.0.0.zip` from the [v1.0.0 release](https://github.com/ls9ms/MeshForge/releases/tag/v1.0.0) and check its SHA-256.
+1. Download `meshforge-1.0.2.zip` from the [v1.0.2 release](https://github.com/ls9ms/MeshForge/releases/tag/v1.0.2) and check its SHA-256.
 2. In Blender 4.2 LTS or later, open Edit > Preferences > Get Extensions, use the menu arrow, choose "Install from Disk", and pick the ZIP.
 3. Open the 3D Viewport sidebar (N) and select the **MeshForge** tab.
 

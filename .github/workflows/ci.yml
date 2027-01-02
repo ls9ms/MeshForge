@@ -3,7 +3,7 @@ name: ci
 
 on:
   push:
-    branches: [main, release/v1.0]
+    branches: [main, release/v1.0, release/v1.0.2]
   pull_request:
   workflow_dispatch:
 
@@ -90,7 +90,10 @@ jobs:
           VERSION: ${{ matrix.version }}
         run: |
           set -euo pipefail
-          python tools/run_blender_checks.py "$BLENDER_EXE" "ci-$VERSION" --zip dist/release/meshforge-1.0.0.zip
+          # Select the ZIP that this build produced (name comes from the manifest version), never a hardcoded one.
+          zips=(dist/release/*.zip)
+          [ "${#zips[@]}" -eq 1 ] && [ -f "${zips[0]}" ] || { echo "expected exactly one ZIP in dist/release" >&2; exit 1; }
+          python tools/run_blender_checks.py "$BLENDER_EXE" "ci-$VERSION" --zip "${zips[0]}"
 
       - name: Archive logs and package (no Blender binaries)
         if: always()

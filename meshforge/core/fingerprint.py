@@ -24,10 +24,27 @@ def structural_key(vertex_count: int, face_sizes: Sequence[int]) -> tuple:
     return (vertex_count, len(face_sizes), tuple(sorted(Counter(face_sizes).items())))
 
 
+def _quantize(values: Sequence[float], tolerance: float, what: str) -> array:
+    if not all(map(math.isfinite, values)):
+        raise ValueError(f"non-finite {what}")
+    scale = 1.0 / tolerance
+    try:
+        return array("q", [round(c * scale) for c in values])
+    except OverflowError:
+        raise ValueError(f"{what} too large for tolerance") from None
+
+
 def mesh_fingerprint_flat(coords: Sequence[float], loop_counts: Sequence[int],
                           loop_indices: Sequence[int],
-                          tolerance: float = DEFAULT_TOLERANCE) -> str:
+                          tolerance: float = DEFAULT_TOLERANCE,
+                          material_indices: Sequence[int] | None = None,
+                          uv_layers: Sequence[Sequence[float]] = ()) -> str:
     """Fast path: flat coordinates (x,y,z per vertex), per-face corner counts, flat corner indices.
+
+    Optional: per-face material indices (one per face) and UV layers (flat u,v per loop,
+    one sequence per layer). Two meshes with the same geometry but different face material
+    assignments or UVs get different fingerprints, so a link plan can never copy one object's
+    materials or UVs onto another. Omitting them keeps the geometry-only hash.
 
     Bulk integer arrays are hashed in one pass, so large meshes avoid per-vertex Python formatting.
     """
@@ -35,19 +52,23 @@ def mesh_fingerprint_flat(coords: Sequence[float], loop_counts: Sequence[int],
         raise ValueError("tolerance must be positive")
     if len(coords) % 3:
         raise ValueError("coords must be a flat list of x,y,z triples")
-    if not all(map(math.isfinite, coords)):
-        raise ValueError("non-finite vertex coordinate")
-    scale = 1.0 / tolerance
-    try:
-        quantized = array("q", [round(c * scale) for c in coords])
-    except OverflowError:
-        raise ValueError("coordinate too large for tolerance") from None
+    quantized = _quantize(coords, tolerance, "vertex coordinate")
     h = hashlib.sha256()
     h.update(f"v{len(coords) // 3}f{len(loop_counts)}|".encode())
     h.update(quantized.tobytes())
     h.update(b"|")
     h.update(array("q", loop_counts).tobytes())
     h.update(array("q", loop_indices).tobytes())
+    if material_indices is not None:
+        if len(material_indices) != len(loop_counts):
+            raise ValueError("need one material index per face")
+        h.update(b"|m|")
+        h.update(array("q", material_indices).tobytes())
+    for layer in uv_layers:
+        if len(layer) != 2 * len(loop_indices):
+            raise ValueError("UV layer needs u,v per loop")
+        h.update(b"|uv|")
+        h.update(_quantize(layer, tolerance, "UV coordinate").tobytes())
     return h.hexdigest()
 
 
