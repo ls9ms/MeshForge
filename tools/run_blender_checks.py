@@ -2,7 +2,8 @@
 
 python tools/run_blender_checks.py <path-to-blender.exe> <name> [--zip <release.zip>]
 
-Steps: integration suite; GLB round trip (build + verify in separate processes); if --zip
+Steps: integration suite; GLB round trip (build + verify in separate processes); LOD material
+and fingerprint material/UV regressions; if --zip
 is given, install the ZIP into a fresh isolated config, run the installed-package check,
 then remove it with `extension remove`. Logs go to dist/checks/<name>/. Exit 0 only if all pass.
 The GUI undo check needs a display and is run separately (tests/bl/undo_check.py).
@@ -58,6 +59,10 @@ def main():
     rv = os.path.join(out, "rt_verify.log")
     blender_run("roundtrip_build", ["--python", os.path.join(TESTS, "lod_export_roundtrip.py"), "--", "build", rt, rb], rb)
     blender_run("roundtrip_verify", ["--python", os.path.join(TESTS, "lod_export_roundtrip.py"), "--", "verify", rt, rv], rv)
+
+    for reg in ("lod_material_regression", "fingerprint_material_regression"):
+        rl = os.path.join(out, f"{reg}.log")
+        blender_run(reg, ["--python", os.path.join(TESTS, f"{reg}.py"), "--", os.path.join(out, reg), rl], rl)
 
     if zip_path:
         try:
